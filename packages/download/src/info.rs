@@ -1,12 +1,13 @@
 //! 元信息: 抓取 (`yt-dlp --dump-json`) 与派生 (精简 base_info / 组名)。
 
 use anyhow::anyhow;
+use serde::Serialize;
 
 use crate::task::common_args;
 use crate::{DownloadOpts, ytdlp};
 
 /// 精简元信息 (base_info.json): 只保留业务关心的字段。
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct BaseInfo {
     /// 标题
     pub title: Option<String>,

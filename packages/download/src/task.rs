@@ -60,7 +60,7 @@ pub(crate) fn common_args(opts: &DownloadOpts) -> Vec<String> {
 /// 默认 cookie 探测 (镜像 LocalDub `youtube_cookie_path`): 相对当前目录的
 /// `data/cookies/<平台>.txt`, 存在即用。三平台同规则。
 pub(crate) fn default_cookies(source: VideoSource) -> Option<PathBuf> {
-    let p = PathBuf::from("data/cookies").join(format!("{}.txt", source.as_str()));
+    let p = PathBuf::from("data/cookies").join(format!("{source}.txt"));
     p.is_file().then_some(p)
 }
 

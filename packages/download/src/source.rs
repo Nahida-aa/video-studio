@@ -4,24 +4,17 @@
 //! 其余 http(s) 链接归为 [`VideoSource::Other`], 交给 yt-dlp 尝试
 //! (它本身支持上千站点)。极简 URL 解析, 不引入 `url` crate。
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use strum::{Display, EnumIter, EnumString};
+
+/// 平台来源。字符串形式为小写 (`"youtube"` / `"bilibili"` / `"tiktok"` / `"other"`)。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumIter, EnumString)]
+#[strum(serialize_all = "lowercase")]
 pub enum VideoSource {
     Youtube,
     Bilibili,
     Tiktok,
     /// 其他 http(s) 站点, 由 yt-dlp 兜底
     Other,
-}
-
-impl VideoSource {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            VideoSource::Youtube => "youtube",
-            VideoSource::Bilibili => "bilibili",
-            VideoSource::Tiktok => "tiktok",
-            VideoSource::Other => "other",
-        }
-    }
 }
 
 /// 极简 URL 解析: 仅取 host / path / 指定 query 参数。
@@ -276,9 +269,17 @@ mod tests {
 
     #[test]
     fn source_names() {
-        assert_eq!(VideoSource::Youtube.as_str(), "youtube");
-        assert_eq!(VideoSource::Bilibili.as_str(), "bilibili");
-        assert_eq!(VideoSource::Tiktok.as_str(), "tiktok");
-        assert_eq!(VideoSource::Other.as_str(), "other");
+        use std::str::FromStr;
+        use strum::IntoEnumIterator;
+        // Display: 小写序列化; EnumIter: 可遍历全部变体
+        let names: Vec<String> = VideoSource::iter().map(|s| s.to_string()).collect();
+        assert_eq!(names, ["youtube", "bilibili", "tiktok", "other"]);
+
+        // EnumString: FromStr 反解析 (大小写敏感)
+        assert_eq!(
+            VideoSource::from_str("bilibili").unwrap(),
+            VideoSource::Bilibili
+        );
+        assert!(VideoSource::from_str("Bilibili").is_err());
     }
 }

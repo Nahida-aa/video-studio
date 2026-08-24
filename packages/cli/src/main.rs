@@ -78,14 +78,14 @@ impl Command {
                 };
                 let result = download::download(&opts).context("下载失败")?;
                 if let Some(info) = &result.info_path {
-                    eprintln!("[{}] 元信息: {}", result.source.as_str(), info.display());
+                    eprintln!("[{}] 元信息: {}", result.source, info.display());
                 }
                 if let Some(base) = &result.base_info_path {
-                    eprintln!("[{}] base_info: {}", result.source.as_str(), base.display());
+                    eprintln!("[{}] base_info: {}", result.source, base.display());
                 }
                 eprintln!(
                     "[{}] {}完成{}",
-                    result.source.as_str(),
+                    result.source,
                     if opts.content == DownloadContent::Info {
                         "元信息"
                     } else {
