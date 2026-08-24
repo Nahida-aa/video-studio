@@ -181,7 +181,8 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
     let video_id = local_id
         .or_else(|| meta_id(&meta))
         .filter(|s| !s.is_empty());
-    if opts.content != DownloadContent::Video && video_id.is_none() {
+    // 仅 Info 模式强制要求 ID; All 模式缺 ID 时退化为平铺布局继续下载
+    if opts.content == DownloadContent::Info && video_id.is_none() {
         return Err(anyhow!("无法确定视频 ID (本地与元信息均未解析到)"));
     }
 
