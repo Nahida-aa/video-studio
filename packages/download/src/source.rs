@@ -1,13 +1,16 @@
 //! 视频 URL 来源判定与 ID 提取。
 //!
-//! 支持: YouTube / Bilibili / TikTok。极简 URL 解析, 不引入 `url` crate
-//! (与 LocalDub `packages/core/src/tasks/import/util.rs` 同思路)。
+//! 已知平台: YouTube / Bilibili / TikTok (专属 ID 提取与默认 cookie 探测);
+//! 其余 http(s) 链接归为 [`VideoSource::Other`], 交给 yt-dlp 尝试
+//! (它本身支持上千站点)。极简 URL 解析, 不引入 `url` crate。
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VideoSource {
     Youtube,
     Bilibili,
     Tiktok,
+    /// 其他 http(s) 站点, 由 yt-dlp 兜底
+    Other,
 }
 
 impl VideoSource {
@@ -16,6 +19,7 @@ impl VideoSource {
             VideoSource::Youtube => "youtube",
             VideoSource::Bilibili => "bilibili",
             VideoSource::Tiktok => "tiktok",
+            VideoSource::Other => "other",
         }
     }
 }
@@ -54,9 +58,15 @@ fn parse_url(url: &str) -> Option<SimpleUrl<'_>> {
     })
 }
 
-/// 按 host 判定视频来源 (含 b23.tv / vm.tiktok.com 等短链域); 未知返回 None。
+/// 按 host 判定视频来源 (含 b23.tv / vm.tiktok.com 等短链域)。
+///
+/// 已知平台返回对应变体; 其余 http(s) 返回 [`VideoSource::Other`];
+/// 非 http(s) URL (如本地路径、乱串) 返回 None。
 pub fn classify_source(url: &str) -> Option<VideoSource> {
     let u = parse_url(url)?;
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return None;
+    }
     if u.host.ends_with("youtu.be")
         || u.host.ends_with("youtube.com")
         || u.host.ends_with("youtube-nocookie.com")
@@ -69,7 +79,7 @@ pub fn classify_source(url: &str) -> Option<VideoSource> {
     if u.host.ends_with("tiktok.com") {
         return Some(VideoSource::Tiktok);
     }
-    None
+    Some(VideoSource::Other)
 }
 
 /// 提取平台视频 ID; 短链等本地无法解析的返回 None (交给 yt-dlp 的 `%(id)s` 模板命名)。
@@ -180,8 +190,14 @@ mod tests {
             classify_source("https://vm.tiktok.com/ZMabcdef/"),
             Some(VideoSource::Tiktok)
         );
-        assert_eq!(classify_source("https://example.com/video.mp4"), None);
+        // 未知站点 → Other, 交给 yt-dlp 兜底
+        assert_eq!(
+            classify_source("https://example.com/video.mp4"),
+            Some(VideoSource::Other)
+        );
+        // 非 http(s) → None
         assert_eq!(classify_source("not a url"), None);
+        assert_eq!(classify_source("/local/path/video.mp4"), None);
     }
 
     #[test]
@@ -263,5 +279,6 @@ mod tests {
         assert_eq!(VideoSource::Youtube.as_str(), "youtube");
         assert_eq!(VideoSource::Bilibili.as_str(), "bilibili");
         assert_eq!(VideoSource::Tiktok.as_str(), "tiktok");
+        assert_eq!(VideoSource::Other.as_str(), "other");
     }
 }

@@ -135,12 +135,8 @@ fn str_field(v: &serde_json::Value, key: &str) -> Option<String> {
 /// 文件命名统一用 yt-dlp 的 `%(id)s.%(ext)s` 模板, 三平台一致
 /// (TikTok/B23 短链本地提不出 ID, 也由 yt-dlp 解析后命名)。
 pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
-    let source = source::classify_source(&opts.url).ok_or_else(|| {
-        anyhow!(
-            "无法识别的视频来源 (仅支持 YouTube / Bilibili / TikTok 链接): {}",
-            opts.url
-        )
-    })?;
+    let source = source::classify_source(&opts.url)
+        .ok_or_else(|| anyhow!("无法识别的视频来源 (需为 http(s) 链接): {}", opts.url))?;
     let local_id = source::extract_video_id(&opts.url);
 
     // cookie 解析: 显式指定 > 环境变量已由调用方处理 > 默认路径探测
