@@ -1,0 +1,6 @@
+/target
+
+.agents/*.local.md
+.env
+data/
+downloads/

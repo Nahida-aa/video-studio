@@ -1,0 +1,22 @@
+# download 库开发任务
+default:
+    @just --list
+
+# 单元测试
+test:
+    cargo test -p download
+
+# 编译检查 (最快)
+check:
+    cargo check -p download
+
+# clippy 检查
+lint:
+    cargo clippy -p download --all-targets -- -D warnings
+
+# 格式化
+fmt:
+    cargo fmt -p download
+
+# 全量验证 (fmt + lint + test)
+verify: fmt lint test
