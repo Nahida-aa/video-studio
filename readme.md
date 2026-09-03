@@ -109,12 +109,11 @@ just gui
 - `download::download()` 是同步阻塞的，GUI 里放在后台线程执行，进度经
   `DownloadOpts::on_progress` 回调 + `futures::channel::mpsc` 送回 UI 线程更新视图。
 
-> **跨仓库依赖**：`ui-gpui` 目前以**相对路径**引用
-> （`../../ide_ls/gpui_learn/packages/ui-gpui`），因为新组件尚未推送到远端。
-> 等推送后应改为 git 依赖（对齐 aa-player 的写法）：
+> **跨仓库依赖**：`ui-gpui` 以 git 依赖引用（对齐 aa-player 的写法）：
 > ```toml
-> ui-gpui = { git = "https://github.com/Nahida-aa/gpui_learn", rev = "..." }
+> ui-gpui = { git = "https://github.com/Nahida-aa/gpui_learn", rev = "405ade38678d10fa037724d217ca288dc7cde57d" }
 > ```
+> 升级组件后记得同步更新这里的 rev。
 
 ## Cookie 与代理
 

@@ -358,6 +358,7 @@ dependencies = [
 [[package]]
 name = "assets"
 version = "0.1.0"
+source = "git+https://github.com/Nahida-aa/gpui_learn?rev=405ade38678d10fa037724d217ca288dc7cde57d#405ade38678d10fa037724d217ca288dc7cde57d"
 dependencies = [
  "anyhow",
  "gpui",
@@ -6022,6 +6023,7 @@ dependencies = [
 [[package]]
 name = "ui-gpui"
 version = "0.1.0"
+source = "git+https://github.com/Nahida-aa/gpui_learn?rev=405ade38678d10fa037724d217ca288dc7cde57d#405ade38678d10fa037724d217ca288dc7cde57d"
 dependencies = [
  "assets",
  "gpui",

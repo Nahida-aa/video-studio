@@ -20,11 +20,9 @@ gpui_platform = { version = "0.1.0" }
 gpui_util = { version = "0.1.0" }
 
 # 自研 GPUI 控件库，与 aa-player 同一个来源（gpui_learn 仓库）。
-# 注意这里是跨仓库的相对路径依赖：本仓库与 gpui_learn 都锁同一个 zed rev
+# 注意这里是跨仓库的 git 依赖：本仓库与 gpui_learn 都锁同一个 zed rev
 # (d88f6821)，所以不会因为 patch 作用域不同而拉出第二份 gpui。
-# 等 gpui_learn 把新组件推到远端后，可改回 git 依赖（aa-player 的写法）：
-#   ui-gpui = { git = "https://github.com/Nahida-aa/gpui_learn", rev = "..." }
-ui-gpui = { path = "../../ide_ls/gpui_learn/packages/ui-gpui" }
+ui-gpui = { git = "https://github.com/Nahida-aa/gpui_learn", rev = "405ade38678d10fa037724d217ca288dc7cde57d" }
 
 futures = "0.3"
 rfd = "0.15"
