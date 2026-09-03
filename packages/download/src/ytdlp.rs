@@ -22,8 +22,14 @@ pub struct YtdlpRun {
     pub stdout: String,
 }
 
-/// 执行 yt-dlp 下载, 显示进度条; 非零退出即报错 (按类别归类提示)。
-pub fn run_download(args: &[String]) -> anyhow::Result<YtdlpRun> {
+/// 执行 yt-dlp 下载; 非零退出即报错 (按类别归类提示)。
+///
+/// `on_progress` 为 `Some` 时用它回传 0..100 的百分比，并隐去终端进度条
+/// （GUI 场景下往 stderr 画 ASCII 进度条没有意义）；为 `None` 时用 indicatif。
+pub fn run_download(
+    args: &[String],
+    on_progress: Option<&dyn Fn(f32)>,
+) -> anyhow::Result<YtdlpRun> {
     let bin = binary();
     let mut argv: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
     argv.push("--newline");
@@ -36,33 +42,62 @@ pub fn run_download(args: &[String]) -> anyhow::Result<YtdlpRun> {
         .spawn()
         .map_err(|e| anyhow!("无法执行 {bin} ({e}); 请先安装 yt-dlp"))?;
 
-    let pb = ProgressBar::new(100);
+    let pb = if on_progress.is_some() {
+        ProgressBar::hidden()
+    } else {
+        ProgressBar::new(100)
+    };
     pb.set_style(
         ProgressStyle::with_template("[下载] [{bar:30.cyan/blue}] {pos}% ({eta})")
             .unwrap_or_else(|_| ProgressStyle::default_bar()),
     );
 
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| anyhow!("无法获取 {bin} stdout"))?;
     let stderr = child
         .stderr
         .take()
         .ok_or_else(|| anyhow!("无法获取 {bin} stderr"))?;
-    let mut stderr_lines = Vec::new();
-    for line in BufReader::new(stderr).lines() {
+
+    // stderr 交给单独线程读：yt-dlp 输出量大时，串行只读一个流会把另一个的
+    // 管道缓冲区撑满，双方互等导致死锁。
+    let stderr_handle = std::thread::spawn(move || {
+        let mut lines = Vec::new();
+        for line in BufReader::new(stderr).lines() {
+            match line {
+                Ok(l) => lines.push(l),
+                Err(_) => break,
+            }
+        }
+        lines
+    });
+
+    // 进度行在 **stdout**（实测：yt-dlp 的正常输出全走 stdout，stderr 只留
+    // ERROR）。早期版本只循环读 stderr，导致进度条与 on_progress 永远不触发。
+    let mut stdout_lines = Vec::new();
+    for line in BufReader::new(stdout).lines() {
         let line = line?;
         if let Some(pct) = parse_progress_pct(&line) {
             pb.set_position(pct);
+            if let Some(cb) = on_progress {
+                cb(pct as f32);
+            }
         }
-        stderr_lines.push(line);
+        stdout_lines.push(line);
     }
 
-    let out = child.wait_with_output()?;
+    let stderr_lines = stderr_handle.join().ok().unwrap_or_default();
+    let status = child.wait()?;
     pb.finish_and_clear();
     let elapsed = t0.elapsed().as_secs_f32();
 
-    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
-    if !out.status.success() {
-        let stderr_joined = stderr_lines.join("\n");
-        return Err(anyhow!("{}", classify_error(&stderr_joined)));
+    let stdout = stdout_lines.join("\n");
+    if !status.success() {
+        // 错误信息主要在 stderr，但 WARNING 等也可能出现在 stdout，两个流都喂给分类器。
+        let combined = format!("{}\n{}", stderr_lines.join("\n"), stdout);
+        return Err(anyhow!("{}", classify_error(&combined)));
     }
 
     eprintln!("[yt-dlp] 完成 ({elapsed:.1}s)");
@@ -99,7 +134,9 @@ pub fn run_meta(args: &[String]) -> anyhow::Result<YtdlpRun> {
     })
 }
 
-/// 解析 yt-dlp 进度行 `[download]  45.2% of ...` → 百分比 (0-100)。
+/// 解析 yt-dlp 进度行 `[download]  45.2% of ...` → 百分比 (0-100, 截断取整)。
+///
+/// 注意：这些行出现在 **stdout**（不是 stderr），见 [`run_download`]。
 fn parse_progress_pct(line: &str) -> Option<u64> {
     if !line.to_lowercase().contains("[download]") {
         return None;
@@ -194,5 +231,48 @@ pub fn classify_error(stderr: &str) -> String {
         )
     } else {
         format!("yt-dlp 失败:\n{stderr}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_real_ytdlp_progress_lines() {
+        // 取自 `--newline` 的真实输出（yt-dlp 2026.08.19，generic 提取器）
+        assert_eq!(
+            parse_progress_pct("[download]   0.0% of    7.63MiB at  476.73KiB/s ETA 00:16"),
+            Some(0)
+        );
+        assert_eq!(
+            parse_progress_pct("[download]  52.4% of    7.63MiB at  165.83MiB/s ETA 00:00"),
+            Some(52)
+        );
+        assert_eq!(
+            parse_progress_pct("[download] 100.0% of    7.63MiB at  223.91MiB/s ETA 00:00"),
+            Some(100)
+        );
+        assert_eq!(
+            parse_progress_pct("[download] 100% of    7.63MiB in 00:00:00 at 194.66MiB/s"),
+            Some(100)
+        );
+    }
+
+    #[test]
+    fn ignores_non_progress_lines() {
+        // Destination / 提取阶段的行都没有百分比，不能误判为进度
+        assert_eq!(
+            parse_progress_pct("[download] Destination: out/clip.mp4"),
+            None
+        );
+        assert_eq!(
+            parse_progress_pct("[generic] Extracting URL: http://x/y.mp4"),
+            None
+        );
+        assert_eq!(
+            parse_progress_pct("[info] clip: Downloading 1 format(s): mp4"),
+            None
+        );
     }
 }

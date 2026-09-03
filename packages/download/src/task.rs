@@ -20,8 +20,12 @@ pub(crate) fn download_video(opts: &DownloadOpts, dir: &Path) -> anyhow::Result<
     ];
     args.extend(common_args(opts));
 
+    let on_progress: Option<&dyn Fn(f32)> = opts
+        .on_progress
+        .as_ref()
+        .map(|cb| cb.as_ref() as &dyn Fn(f32));
     let snapshot = snapshot_dir(dir);
-    let run = ytdlp::run_download(&args)?;
+    let run = ytdlp::run_download(&args, on_progress)?;
 
     ytdlp::find_output_path(&run)
         .filter(|p| p.is_file())

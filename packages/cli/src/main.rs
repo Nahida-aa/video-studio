@@ -75,6 +75,8 @@ impl Command {
                     cookies,
                     proxy,
                     playlist_items,
+                    // CLI 不需要进度回调，库自己用 indicatif 渲染。
+                    ..Default::default()
                 };
                 let result = download::download(&opts).context("下载失败")?;
                 if let Some(info) = &result.info_path {

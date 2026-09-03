@@ -23,6 +23,7 @@ pub mod task;
 pub mod ytdlp;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use anyhow::{Context, anyhow};
 
@@ -43,7 +44,13 @@ pub enum DownloadContent {
     Info,
 }
 
-#[derive(Debug, Clone)]
+/// 下载进度回调，参数为 0..100 的百分比。
+///
+/// 用 `Arc` 而非 `Box`：`DownloadOpts` 需要 `Clone`（库内部会克隆一份做 cookie 兜底），
+/// 且回调要在后台线程调用。GUI 侧传 `Some`，CLI 传 `None`（走 indicatif）。
+pub type ProgressCallback = Arc<dyn Fn(f32) + Send + Sync>;
+
+#[derive(Clone)]
 pub struct DownloadOpts {
     pub url: String,
     /// 输出根目录, 默认 `downloads`; 实际落盘在其下的 `<组名>/<视频ID>/`。
@@ -56,6 +63,26 @@ pub struct DownloadOpts {
     pub proxy: Option<String>,
     /// 合集取第几集 (YouTube `list=` / B 站 `p=`); 不给则单视频模式。
     pub playlist_items: Option<String>,
+    /// 视频下载进度回调 (0..100)。为 `None` 时库自己用 indicatif 渲染终端进度条。
+    pub on_progress: Option<ProgressCallback>,
+}
+
+// 手写 Debug：`ProgressCallback` 是 `dyn Fn`，没有 Debug 实现，derive 会失败。
+impl std::fmt::Debug for DownloadOpts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DownloadOpts")
+            .field("url", &self.url)
+            .field("out_dir", &self.out_dir)
+            .field("content", &self.content)
+            .field("cookies", &self.cookies)
+            .field("proxy", &self.proxy)
+            .field("playlist_items", &self.playlist_items)
+            .field(
+                "on_progress",
+                &self.on_progress.as_ref().map(|_| "<callback>"),
+            )
+            .finish()
+    }
 }
 
 impl Default for DownloadOpts {
@@ -67,6 +94,7 @@ impl Default for DownloadOpts {
             cookies: None,
             proxy: None,
             playlist_items: None,
+            on_progress: None,
         }
     }
 }
