@@ -4,5 +4,5 @@
 .env
 data/
 downloads/
-# 实验 / 探索产物（见 AGENTS.md）
-/tmp
+# 实验 / 探索产物（见 AGENTS.md；匹配任意层级的 tmp 目录，含根 /tmp 与包内 tmp）
+tmp/

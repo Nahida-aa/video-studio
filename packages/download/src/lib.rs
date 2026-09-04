@@ -22,7 +22,7 @@ pub mod source;
 pub mod task;
 pub mod ytdlp;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, anyhow};
@@ -159,8 +159,8 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
         None
     };
 
-    // 视频 ID: 本地提取 > 元信息解析
-    let video_id = local_id
+    // 视频 ID: 本地提取 > 元信息解析; 后续可能从产物回填 (见 recover_flat_layout)
+    let mut video_id = local_id
         .or_else(|| info::meta_id(&meta))
         .filter(|s| !s.is_empty());
     // 仅 Info 模式强制要求 ID; All 模式缺 ID 时退化为平铺布局继续下载
@@ -206,7 +206,27 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
             .clone()
             .ok_or_else(|| anyhow!("Info 模式未产出元信息文件"))?
     } else {
-        download_video(&opts, &dir)?
+        let mut path = download_video(&opts, &dir)?;
+
+        // 元信息随机失败时 (如 TikTok 风控) video_id 为空 → 目录退化平铺, 见
+        // [`recover_flat_layout`]。
+        if video_id.is_none() {
+            let r = recover_flat_layout(&opts.out_dir, &path);
+            eprintln!(
+                "[recover] 元信息缺失, 已按产物回填 ID={}; {}",
+                r.video_id,
+                if r.moved {
+                    format!("归位到 {}", r.path.display())
+                } else {
+                    "归位失败, 保持平铺".to_string()
+                }
+            );
+            video_id = Some(r.video_id);
+            dir = r.dir;
+            path = r.path;
+        }
+
+        path
     };
 
     Ok(DownloadResult {
@@ -218,4 +238,126 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
         info_path,
         base_info_path,
     })
+}
+
+/// [`recover_flat_layout`] 的结果。
+struct RecoveredLayout {
+    /// 从产物文件名回填的视频 ID。
+    video_id: String,
+    /// 归位后的任务目录 (归位失败时为 out_dir, 产物保持平铺)。
+    dir: PathBuf,
+    /// 归位后的产物路径。
+    path: PathBuf,
+    /// 是否成功把产物移进了 `<out>/<ID>/`。
+    moved: bool,
+}
+
+/// 元信息缺失时的布局恢复: 从产物文件名回填视频 ID 并归位到 `<out>/<ID>/`。
+///
+/// 产物按 yt-dlp 的 `%(id)s.%(ext)s` 模板命名, 文件名即真实 ID (短链已由它解析)。
+/// 元信息随机失败 (如 TikTok 风控) 时 video_id 为空 → 目录退化平铺; 但
+/// (来源, ID) 唯一可寻址, 下载成功后用本函数恢复布局。组名层补不了——
+/// uploader 只存在于元信息里。归位是同分区 rename, 失败时保持平铺、不报错
+/// (视频本身没丢, 布局退化可接受)。
+fn recover_flat_layout(out_dir: &Path, path: &Path) -> RecoveredLayout {
+    let video_id = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_string();
+
+    let target_dir = out_dir.join(&video_id);
+    let target = path.file_name().map(|name| target_dir.join(name));
+    let moved = !video_id.is_empty()
+        && target.as_ref().is_some_and(|t| {
+            std::fs::create_dir_all(&target_dir).is_ok() && std::fs::rename(path, t).is_ok()
+        });
+
+    RecoveredLayout {
+        video_id,
+        dir: if moved {
+            target_dir
+        } else {
+            out_dir.to_path_buf()
+        },
+        path: if moved {
+            target.unwrap_or_else(|| path.to_path_buf())
+        } else {
+            path.to_path_buf()
+        },
+        moved,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 每个测试独占一个 tmp/ 子目录 (AGENTS.md: 实验写到 tmp/), 测完删除。
+    fn scratch(name: &str) -> PathBuf {
+        let dir = PathBuf::from(format!("tmp/recover-test-{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn recovers_flat_product_into_id_dir() {
+        let out = scratch("flat");
+        let product = out.join("7657968641173900565.mp4");
+        std::fs::write(&product, b"video-bytes").unwrap();
+
+        let r = recover_flat_layout(&out, &product);
+
+        assert_eq!(r.video_id, "7657968641173900565");
+        assert!(r.moved);
+        assert_eq!(r.dir, out.join("7657968641173900565"));
+        assert_eq!(
+            r.path,
+            out.join("7657968641173900565/7657968641173900565.mp4")
+        );
+        // 产物已挪走, 内容跟着走
+        assert!(!product.exists());
+        assert_eq!(std::fs::read(&r.path).unwrap(), b"video-bytes");
+
+        std::fs::remove_dir_all(&out).unwrap();
+    }
+
+    #[test]
+    fn keeps_original_extension_when_moving() {
+        let out = scratch("ext");
+        // yt-dlp 原生产物扩展名由平台决定 (mkv/webm/...), 不能在归位时改动
+        let product = out.join("BV1xx411c7mD.webm");
+        std::fs::write(&product, b"x").unwrap();
+
+        let r = recover_flat_layout(&out, &product);
+
+        assert!(r.moved);
+        assert_eq!(
+            r.path,
+            out.join("BV1xx411c7mD/BV1xx411c7mD.webm"),
+            "归位不得改扩展名"
+        );
+
+        std::fs::remove_dir_all(&out).unwrap();
+    }
+
+    #[test]
+    fn falls_back_to_flat_when_target_blocked() {
+        let out = scratch("blocked");
+        // <out>/<ID> 已被同名文件占据 → create_dir_all 失败 → 保持平铺, ID 仍回填
+        let product = out.join("someid.mp4");
+        std::fs::write(&product, b"v").unwrap();
+        std::fs::write(out.join("someid"), b"blocker").unwrap();
+
+        let r = recover_flat_layout(&out, &product);
+
+        assert!(!r.moved);
+        assert_eq!(r.video_id, "someid");
+        assert_eq!(r.dir, out);
+        assert_eq!(r.path, product);
+        assert!(product.exists(), "归位失败时产物原地不动");
+
+        std::fs::remove_dir_all(&out).unwrap();
+    }
 }
