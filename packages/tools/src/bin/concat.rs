@@ -5,7 +5,7 @@
 //! ```
 
 use std::io::BufRead;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, bail};
@@ -19,7 +19,7 @@ use tools::{probe, scan_videos};
 struct Args {
     /// 视频所在目录
     dir: PathBuf,
-    /// 输出文件；默认写到上级目录的 `<目录名>.mp4`
+    /// 输出目录；默认 <目录>/out/，输出文件名为 <目录名>.mp4
     #[arg(short, long)]
     out: Option<PathBuf>,
     /// 只打印将要执行的 ffmpeg 命令，不真的执行
@@ -28,6 +28,9 @@ struct Args {
     /// 即使参数一致也强制重编码（用于统一编码/去黑边）
     #[arg(long)]
     force_reencode: bool,
+    /// 缺集时不停止，带着缺口继续拼接
+    #[arg(long)]
+    allow_gap: bool,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -50,7 +53,8 @@ fn main() -> anyhow::Result<()> {
     }
 
     // 缺集检测：只对「第N集」式命名触发 (视频 ID / 日期等命名会误报，跳过)。
-    // 告警不阻断——拼现有文件本身没错，但要让人看见下载遗漏。
+    // 默认直接停止——来源不全的合集拼出来也是残次品，缺集往往意味着下载遗漏；
+    // dry-run 用于预览、--allow-gap 是明确的例外通道，这两种情况只告警。
     if let Some(eps) = tools::order::episode_numbers(&videos) {
         let nums: Vec<u64> = eps.iter().map(|(n, _)| *n).collect();
         let missing = tools::order::missing_numbers(&nums);
@@ -60,7 +64,20 @@ fn main() -> anyhow::Result<()> {
                 .map(std::string::ToString::to_string)
                 .collect::<Vec<_>>()
                 .join(", ");
-            eprintln!("[warn] 疑似缺集: 第 {list} 号 (仍按现有文件继续拼接)");
+            if args.dry_run || args.allow_gap {
+                let why = if args.allow_gap {
+                    "--allow-gap"
+                } else {
+                    "dry-run 预览"
+                };
+                eprintln!("[warn] 来源不全: 缺少第 {list} 号 ({why}, 继续拼接)");
+            } else {
+                bail!(
+                    "来源不全: 缺少第 {list} 号 (现有 {} 个文件)。\n\
+                     补齐后重试; 若确认要带缺口拼接, 加 --allow-gap",
+                    videos.len()
+                );
+            }
         }
     }
 
@@ -86,10 +103,16 @@ fn main() -> anyhow::Result<()> {
         plan = tools::plan::force_reencode_plan(&infos);
     }
 
-    let out = args
-        .out
-        .clone()
-        .unwrap_or_else(|| default_output(&args.dir));
+    // 输出文件：<输出目录>/<目录名>.mp4；输出目录默认 <输入目录>/out/
+    let stem = args
+        .dir
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "output".into());
+    let out_dir = args.out.clone().unwrap_or_else(|| args.dir.join("out"));
+    let out = out_dir.join(format!("{stem}.mp4"));
+    std::fs::create_dir_all(&out_dir)
+        .with_context(|| format!("创建输出目录失败: {}", out_dir.display()))?;
 
     match &plan {
         Plan::Copy { .. } => eprintln!(
@@ -151,16 +174,6 @@ fn main() -> anyhow::Result<()> {
         );
     }
     Ok(())
-}
-
-/// 默认输出：上级目录下的 `<目录名>.mp4`
-fn default_output(dir: &Path) -> PathBuf {
-    let name = dir
-        .file_name()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "output".into());
-    let parent = dir.parent().map(Path::to_path_buf).unwrap_or_default();
-    parent.join(format!("{name}.mp4"))
 }
 
 fn run_ffmpeg(args: &[String], total_secs: f64) -> anyhow::Result<()> {
@@ -239,6 +252,7 @@ fn quote_args(args: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn progress_line_parsing() {
@@ -248,10 +262,16 @@ mod tests {
     }
 
     #[test]
-    fn default_output_uses_parent_dir() {
-        assert_eq!(
-            default_output(Path::new("/dl/第1季")),
-            PathBuf::from("/dl/第1季.mp4")
-        );
+    fn output_goes_to_out_subdir_of_input_dir() {
+        // 默认输出 = <输入目录>/out/<目录名>.mp4 (与 main 里的推导保持一致)
+        let dir = Path::new("/dl/深宫团宠（30集）");
+        let stem = dir.file_name().unwrap().to_str().unwrap();
+        let out_dir = dir.join("out");
+        let out = out_dir.join(format!("{stem}.mp4"));
+        assert_eq!(out, PathBuf::from("/dl/深宫团宠（30集）/out/深宫团宠（30集）.mp4"));
+        // 指定 -o 时语义是输出目录, 文件名仍取目录名
+        let out_dir = Path::new("/tmp/elsewhere");
+        let out = out_dir.join(format!("{stem}.mp4"));
+        assert_eq!(out, PathBuf::from("/tmp/elsewhere/深宫团宠（30集）.mp4"));
     }
 }

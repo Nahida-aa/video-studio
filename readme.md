@@ -132,7 +132,7 @@ YouTube 风控基本必需浏览器导出的 Netscape cookie：
 | `packages/cli` | 命令行入口（`clap` 解析参数，调用 `download`）。 |
 | `packages/download` | 下载核心库：来源判定、元信息抓取、yt-dlp 参数组装与进度上报。 |
 | `packages/app` | 桌面 GUI（GPUI），见「桌面 GUI」一节。 |
-| `packages/tools` | 离线视频工具集（`cargo run -p tools --bin concat -- <目录>` 把目录下视频按自然序拼成一个文件；参数一致走 `-c copy` 无损直拼，不一致则统一到最大画布重编码 H.264）。 |
+| `packages/tools` | 离线视频工具集（`just concat <目录>` 按自然序把目录下视频拼成一个文件；参数一致走 `-c copy` 无损直拼，不一致则统一到最大画布重编码 H.264；缺集默认停止，`--allow-gap` 例外；输出默认 `<目录>/out/<目录名>.mp4`，`-o` 可指定输出目录）。 |
 | `packages/core` | 预留占位包，暂未实现。 |
 
 ### download 库模块
