@@ -26,3 +26,8 @@ info url:
 # 仅视频, 不抓元信息
 video url:
     cargo run -q -p cli -- download --content video "{{url}}"
+
+# 按自然序把目录下视频拼成一个文件 (参数一致无损直拼, 不一致统一画布重编码)
+# 例: just concat "~/下载/深宫团宠，猫狗皇子皆是我的心头崽（30集）" [--dry-run]
+concat dir *args:
+    cargo run -q -p tools --bin concat -- "{{dir}}" {{args}}

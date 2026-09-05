@@ -206,11 +206,11 @@ fn parse_progress_secs(line: &str) -> Option<f64> {
     None
 }
 
-/// 打印时给含空格的参数加引号，方便直接复制到 shell 里跑
+/// 打印时给 shell 会特殊解释的参数加引号，方便直接复制到终端里跑
 fn quote_args(args: &[String]) -> String {
     args.iter()
         .map(|a| {
-            if a.contains(' ') || a.contains('\'') {
+            if a.chars().any(|c| " ;'\"[]()$".contains(c)) {
                 format!("'{a}'")
             } else {
                 a.clone()
