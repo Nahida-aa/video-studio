@@ -49,6 +49,21 @@ fn main() -> anyhow::Result<()> {
         eprintln!("       …  {} (共 {})", videos.last().unwrap().display(), videos.len());
     }
 
+    // 缺集检测：只对「第N集」式命名触发 (视频 ID / 日期等命名会误报，跳过)。
+    // 告警不阻断——拼现有文件本身没错，但要让人看见下载遗漏。
+    if let Some(eps) = tools::order::episode_numbers(&videos) {
+        let nums: Vec<u64> = eps.iter().map(|(n, _)| *n).collect();
+        let missing = tools::order::missing_numbers(&nums);
+        if !missing.is_empty() {
+            let list = missing
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", ");
+            eprintln!("[warn] 疑似缺集: 第 {list} 号 (仍按现有文件继续拼接)");
+        }
+    }
+
     // 探测：任何一个失败就整体中止（保证顺序与完整性，不做半成品）
     let mut infos = Vec::with_capacity(videos.len());
     for v in &videos {
@@ -112,11 +127,12 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    run_ffmpeg(&ffmpeg_args, total_secs)?;
-
+    let run = run_ffmpeg(&ffmpeg_args, total_secs);
+    // 成功失败都要清理列表文件 (失败路径尤其容易漏)
     if list_path.exists() {
         let _ = std::fs::remove_file(&list_path);
     }
+    run?;
 
     // 校验：输出时长应≈各段之和（元数据舍入会带来毫秒级差异）
     let got = probe(&out).with_context(|| format!("校验产物失败: {}", out.display()))?;

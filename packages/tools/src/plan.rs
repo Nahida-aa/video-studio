@@ -153,7 +153,10 @@ fn even(n: u32) -> u32 {
 pub fn concat_list_content(files: &[PathBuf]) -> String {
     let mut s = String::new();
     for f in files {
-        let raw = f.to_string_lossy();
+        // concat demuxer 把列表里的相对路径按「列表文件所在目录」解析，与工具的
+        // CWD 语义不一致 (曾导致 ffmpeg 找 tmp/tmp/...)，所以统一写绝对路径。
+        let abs = std::path::absolute(f).unwrap_or_else(|_| f.clone());
+        let raw = abs.to_string_lossy();
         s.push_str("file '");
         s.push_str(&raw.replace('\'', "'\\''"));
         s.push_str("'\n");

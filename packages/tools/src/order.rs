@@ -120,6 +120,47 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     ka.iter().cmp(kb.iter())
 }
 
+/// 集数序列号的上限：超过它（如 19 位视频 ID）不视为集数命名。
+const EPISODE_NUM_MAX: u64 = 9999;
+
+/// 若所有文件名（去扩展名后的 stem）都恰好含一个数字段、且段值不超过
+/// [`EPISODE_NUM_MAX`]，视为「第 N 集」式的集数命名，返回 (序号, 路径) 列表；
+/// 否则返回 None。
+///
+/// 必须先剥扩展名再切段：`第11集.mp4` 的 `mp4` 里有个数字 4，不剥就会把
+/// 它当成第二个数字段。剥离后仍排除的命名：`S01E02`（两段）、
+/// `2024-05-01`（三段）、平台视频 ID（大整数）——这些做缺集检测只会误报。
+pub fn episode_numbers(files: &[PathBuf]) -> Option<Vec<(u64, PathBuf)>> {
+    let mut out = Vec::with_capacity(files.len());
+    for f in files {
+        let stem = f.file_stem()?.to_str()?;
+        let mut num: Option<String> = None;
+        for key in natural_key(stem) {
+            match key {
+                Key::Num(s) if num.is_none() => num = Some(s),
+                Key::Num(_) => return None, // 第二个数字段
+                Key::Text(_) => {}
+            }
+        }
+        let n: u64 = num?.parse().ok()?;
+        if n > EPISODE_NUM_MAX {
+            return None;
+        }
+        out.push((n, f.clone()));
+    }
+    Some(out)
+}
+
+/// `[min, max]` 范围内缺失的序号。min 之前的不算——目录可能本来就只装了后半部分。
+pub fn missing_numbers(nums: &[u64]) -> Vec<u64> {
+    let Some(min) = nums.iter().min() else {
+        return vec![];
+    };
+    let max = *nums.iter().max().expect("非空则有 max");
+    let set: std::collections::HashSet<u64> = nums.iter().copied().collect();
+    (*min..=max).filter(|n| !set.contains(n)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -183,6 +224,39 @@ mod tests {
         assert!(is_video(Path::new("clip.webm")));
         assert!(!is_video(Path::new("简介.txt")));
         assert!(!is_video(Path::new("noext")));
+    }
+
+    #[test]
+    fn episode_detection_and_gap_finding() {
+        let eps: Vec<PathBuf> = ["第11集.mp4", "第13集.mp4"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        let got = episode_numbers(&eps).unwrap();
+        assert_eq!(got.iter().map(|(n, _)| *n).collect::<Vec<_>>(), [11, 13]);
+        assert_eq!(missing_numbers(&[11, 13]), [12]);
+        // min 之前的缺失不算 (目录可能只装了后半部分)
+        assert_eq!(missing_numbers(&[2, 3, 5]), [4]);
+        // 完整序列无空洞
+        assert_eq!(missing_numbers(&[1, 2, 3]), Vec::<u64>::new());
+    }
+
+    #[test]
+    fn non_episode_namings_are_not_detected() {
+        let ids: Vec<PathBuf> = ["7657968641173900565.mp4", "7657968641173900566.mp4"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        assert_eq!(episode_numbers(&ids), None, "19 位视频 ID 不是集数");
+
+        let multi: Vec<PathBuf> = ["S01E02.mp4", "S01E03.mp4"].iter().map(PathBuf::from).collect();
+        assert_eq!(episode_numbers(&multi), None, "多数字段不做集数检测");
+
+        let dates: Vec<PathBuf> = ["2024-05-01.mp4", "2024-05-02.mp4"]
+            .iter()
+            .map(PathBuf::from)
+            .collect();
+        assert_eq!(episode_numbers(&dates), None, "日期命名不做集数检测");
     }
 
     #[test]
