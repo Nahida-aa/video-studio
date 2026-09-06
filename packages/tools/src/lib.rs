@@ -8,5 +8,5 @@ pub mod order;
 pub mod plan;
 
 pub use media::{AudioStream, MediaInfo, VideoStream, probe};
-pub use order::{natural_cmp, scan_videos};
+pub use order::{episode_numbers, missing_numbers, natural_cmp, scan_videos};
 pub use plan::{Plan, plan_concat};
