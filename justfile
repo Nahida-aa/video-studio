@@ -33,7 +33,7 @@ video url:
 concat dir *args:
     cargo run -q -p tools --bin concat -- "{{dir}}" {{args}}
 
-# 提取单个视频的音频 (无损直拷, 不重编码): just audio <视频文件> [输出文件]
+# 提取单个视频的音频 (无损直拷, 不重编码): just extract-audio <视频文件> [输出文件]
 # 容器按编码自动选: aac→m4a / opus→opus / mp3→mp3 / vorbis→ogg / flac→flac
-audio file *args:
-    cargo run -q -p tools --bin audio -- "{{file}}" {{args}}
+extract-audio file *args:
+    cargo run -q -p tools --bin extract-audio -- "{{file}}" {{args}}
