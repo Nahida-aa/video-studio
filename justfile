@@ -33,24 +33,7 @@ video url:
 concat dir *args:
     cargo run -q -p tools --bin concat -- "{{dir}}" {{args}}
 
-# 提取单个视频的音频 (音频流无损直拷, 不重编码): just audio <视频文件> [输出文件]
-# 容器按音频编码自动选择: aac→m4a / opus→opus / mp3→mp3 / vorbis→ogg / flac→flac
-# 默认输出与源同目录同名
-audio file out='':
-    #!/usr/bin/env bash
-    set -euo pipefail
-    src={{quote(file)}}
-    out={{quote(out)}}
-    codec=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$src")
-    case "$codec" in
-        aac)    ext=m4a  ;;
-        opus)   ext=opus ;;
-        mp3)    ext=mp3  ;;
-        vorbis) ext=ogg  ;;
-        flac)   ext=flac ;;
-        *) echo "错误: 音频编码 '$codec' 的无损直拷容器未配置, 请手动处理" >&2; exit 1 ;;
-    esac
-    [ -n "$out" ] || out="${src%.*}.${ext}"
-    mkdir -p "$(dirname "$out")"
-    ffmpeg -hide_banner -loglevel error -y -i "$src" -vn -c:a copy "$out"
-    echo "[audio] $codec → $out"
+# 提取单个视频的音频 (无损直拷, 不重编码): just audio <视频文件> [输出文件]
+# 容器按编码自动选: aac→m4a / opus→opus / mp3→mp3 / vorbis→ogg / flac→flac
+audio file *args:
+    cargo run -q -p tools --bin audio -- "{{file}}" {{args}}
