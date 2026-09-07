@@ -57,23 +57,38 @@ fn main() -> anyhow::Result<()> {
         let secs = duration_of(f)
             .with_context(|| format!("探测时长失败: {}", f.display()))?;
         total += secs;
-        items.push((name_of(f), secs));
+        // 用相对路径：递归场景下不同子目录会有同名文件 (组名/ID/1.mp4)
+        let rel = f
+            .strip_prefix(&args.dir)
+            .unwrap_or(f)
+            .to_string_lossy()
+            .into_owned();
+        items.push((rel, secs));
+    }
+
+    let report = DurationReport {
+        dir: args.dir.display().to_string(),
+        count: items.len(),
+        total_secs: total,
+        total: format_hms(total),
+        files: items
+            .iter()
+            .map(|(n, s)| DurationEntry {
+                file: n.clone(),
+                secs: *s,
+            })
+            .collect(),
+    };
+    let json = serde_json::to_string_pretty(&report).context("JSON 序列化失败")?;
+
+    // 统计结果总是落盘到目录内，供后续工具 / 人工查阅；失败不阻断 (结果已拿到)。
+    let json_path = args.dir.join("duration.json");
+    if let Err(e) = std::fs::write(&json_path, &json) {
+        eprintln!("[warn] 写 {json_path:?} 失败: {e}");
     }
 
     if args.json {
-        let entries: Vec<String> = items
-            .iter()
-            .map(|(n, s)| format!("  {{\"file\": \"{n}\", \"secs\": {s:.3}}}"))
-            .collect();
-        println!("{{");
-        println!("  \"dir\": \"{}\",", args.dir.display());
-        println!("  \"count\": {},", items.len());
-        println!("  \"total_secs\": {total:.3},");
-        println!("  \"total\": \"{}\",", format_hms(total));
-        println!("  \"files\": [");
-        println!("{}", entries.join(",\n"));
-        println!("  ]");
-        println!("}}");
+        println!("{json}");
         return Ok(());
     }
 
@@ -85,12 +100,30 @@ fn main() -> anyhow::Result<()> {
         println!();
     }
     println!(
-        "[total] {} 个文件, 总时长 {} ({:.1}s)",
+        "[total] {} 个文件, 总时长 {} ({:.1}s) → {}",
         items.len(),
         format_hms(total),
-        total
+        total,
+        json_path.display()
     );
     Ok(())
+}
+
+/// 单个文件的时长条目。
+#[derive(serde::Serialize)]
+struct DurationEntry {
+    file: String,
+    secs: f64,
+}
+
+/// 统计报告（同时用于 stdout 的 --json 与落盘的 duration.json）。
+#[derive(serde::Serialize)]
+struct DurationReport {
+    dir: String,
+    count: usize,
+    total_secs: f64,
+    total: String,
+    files: Vec<DurationEntry>,
 }
 
 /// 收集目录下的音视频文件（可选递归），按文件名自然序返回。
