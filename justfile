@@ -10,9 +10,14 @@ build:
 gui *args:
     cargo run -q -p app -- {{args}}
 
+# 统计目录下音视频总时长: just total-duration <目录> [--files] [--json]
+# 默认递归子目录; 纯音频也能统计 (不像拼接用的探测要求有视频流)
+total-duration dir *args:
+    cargo run -q -p tools --bin total-duration -- "{{dir}}" {{args}}
+
 # 通用下载: just run <url> [附加参数...]
 # 例: just run "https://youtu.be/xxx" -o tmp --proxy http://127.0.0.1:7890
-run url *args:
+download url *args:
     cargo run -q -p cli -- download "{{url}}" {{args}}
 
 # YouTube 测试链接 (已验证可用)
