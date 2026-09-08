@@ -43,8 +43,8 @@ concat dir *args:
 extract-audio file *args:
     cargo run -q -p tools --bin extract-audio -- "{{file}}" {{args}}
 
-# 把多格漫画长图切成紧致子图 (ocr-lab 的 ocr-layout, 跨仓库调用)
+# 把多格漫画长图切成紧致子图 (vision-lab 的 ocr-layout, 跨仓库调用)
 # 默认输出 <目录>/out/; --preview 只出带框原图供人工核对, 不裁剪
 # 例: just split "data/原神/xinzoruo/2026/09/03" --preview
 split dir *args:
-    cargo run -q --manifest-path /home/aa/repos/ai_ls/ocr-lab/Cargo.toml -p ocr-layout --example split-panels -- "{{dir}}" {{args}}
+    cargo run -q --manifest-path /home/aa/repos/ai_ls/vision-lab/Cargo.toml -p ocr-layout --example split-panels -- "{{dir}}" {{args}}
