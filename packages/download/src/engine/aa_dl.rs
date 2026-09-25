@@ -1,8 +1,10 @@
-//! 宝宝巴士自研引擎: 不依赖 yt-dlp, 直接抓详情页 SSR 内嵌的视频直链下载。
+//! 自研下载引擎 `aa_dl`: 不依赖 yt-dlp, 直接抓详情页 SSR 内嵌的视频直链下载。
 //!
-//! 宝宝巴士官网是 Nuxt SSR: 详情页 HTML 的 `window.__NUXT__` 里直接带上
-//! `videoDetail.standby_url`(mp4 直链)与 `name`。纯 mp4、无加密, 无需执行
-//! JS 或调私有 API——比走 yt-dlp generic 提取器稳得多 (yt-dlp 不支持该站)。
+//! 目前只支持宝宝巴士 (首个站点, [`VideoSource::Babybus`]): 官网是 Nuxt SSR,
+//! 详情页 HTML 的 `window.__NUXT__` 里直接带上 `videoDetail.standby_url`
+//! (mp4 直链) 与 `name`。纯 mp4、无加密, 无需执行 JS 或调私有 API——比走
+//! yt-dlp generic 提取器稳得多 (yt-dlp 不支持该站)。后续自研站抽取为引擎内
+//! extractor 机制 (见 docs/yt-dlp takeaways.md #5b)。
 //!
 //! 不代理 (`opts.proxy` 忽略): 这是国内站, 走代理反而可能绕远/被墙。
 
@@ -18,10 +20,10 @@ use crate::DownloadOpts;
 
 const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
 
-/// 宝宝巴士引擎: 只处理 babybus 域名的详情页。
-pub struct BabybusEngine;
+/// aa_dl 引擎 (自研): 目前只处理 babybus 域名的详情页。
+pub struct AaDlEngine;
 
-impl DownloadEngine for BabybusEngine {
+impl DownloadEngine for AaDlEngine {
     fn handles(&self, source: VideoSource) -> bool {
         source == VideoSource::Babybus
     }
@@ -249,7 +251,7 @@ mod tests {
 
     #[test]
     fn handles_exactly_babybus() {
-        let e = BabybusEngine;
+        let e = AaDlEngine;
         assert!(e.handles(VideoSource::Babybus));
         for s in [
             VideoSource::Youtube,

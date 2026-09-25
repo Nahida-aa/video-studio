@@ -1,4 +1,4 @@
-//! spawn 系统 `yt-dlp` 二进制下载视频。
+//! yt-dlp **进程交互工具层** (`engine::ytdlp::proc`): spawn 系统 `yt-dlp` 二进制。
 //!
 //! 与 LocalDub 同思路: 不走 API/库绑定, 直接调已安装的 yt-dlp。`--newline`
 //! 让进度逐行输出, 解析 `[download] xx.x%` 渲染 indicatif 进度条; 同时收集

@@ -2,13 +2,13 @@
 //!
 //! 每个引擎负责一类 [`VideoSource`], 由 [`EngineRouter`] 按来源路由。
 //! 引擎自备获取方式:
+//! - [`aa_dl::AaDlEngine`]: 自研下载引擎, 目前处理宝宝巴士 SSR 直链 (不依赖 yt-dlp)
 //! - [`ytdlp::YtDlpEngine`]: 调系统 yt-dlp 二进制 (YouTube/Bilibili/TikTok/其他)
-//! - [`babybus::BabybusEngine`]: 自己抓宝宝巴士 SSR 页面里的直链 (不依赖 yt-dlp)
 //!
 //! 引擎产出统一的 serde_json::Value 元信息, 布局推导 ([`group_from_meta`])、
 //! 落盘与目录安排仍由 lib.rs 驱动层统一处理, 引擎不感知目录细节。
 
-pub mod babybus;
+pub mod aa_dl;
 pub mod ytdlp;
 
 use serde_json::Value;
@@ -89,7 +89,7 @@ impl EngineRouter {
     pub fn builtin() -> Self {
         Self {
             engines: vec![
-                Box::new(babybus::BabybusEngine),
+                Box::new(aa_dl::AaDlEngine),
                 Box::new(ytdlp::YtDlpEngine),
             ],
         }

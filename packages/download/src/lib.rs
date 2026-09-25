@@ -23,7 +23,6 @@
 pub mod engine;
 pub mod info;
 pub mod source;
-pub mod ytdlp;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

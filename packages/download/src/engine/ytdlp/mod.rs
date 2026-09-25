@@ -1,4 +1,9 @@
 //! 基于系统 `yt-dlp` 二进制的下载引擎: YouTube / Bilibili / TikTok / 其他站点兜底。
+//!
+//! - [`YtDlpEngine`]: 引擎外壳, 组装 yt-dlp 进程参数并实现 `DownloadEngine`。
+//! - [`proc`]: 进程交互工具层 (spawn 二进制、解析进度、定位产物) — 原 `crate::ytdlp`。
+
+mod proc;
 
 use std::path::{Path, PathBuf};
 
@@ -6,7 +11,7 @@ use anyhow::anyhow;
 
 use super::DownloadEngine;
 use crate::source::{VideoSource, classify_source};
-use crate::{DownloadOpts, ytdlp};
+use crate::DownloadOpts;
 
 /// yt-dlp 引擎: 覆盖已知三平台 + 其他站点兜底 (babybus 除外, 它有自己的引擎)。
 pub struct YtDlpEngine;
@@ -22,7 +27,7 @@ impl DownloadEngine for YtDlpEngine {
         let mut opts = opts.clone();
         apply_default_cookies(&mut opts);
         args.extend(common_args(&opts));
-        let run = ytdlp::run_meta(&args)?;
+        let run = proc::run_meta(&args)?;
 
         // 单视频一行 JSON; 播放列表可能多行, 取第一条可解析的
         run.stdout
@@ -57,11 +62,11 @@ impl DownloadEngine for YtDlpEngine {
             .as_ref()
             .map(|cb| cb.as_ref() as &dyn Fn(f32));
         let snapshot = snapshot_dir(dir);
-        let run = ytdlp::run_download(&args, on_progress)?;
+        let run = proc::run_download(&args, on_progress)?;
 
-        ytdlp::find_output_path(&run)
+        proc::find_output_path(&run)
             .filter(|p| p.is_file())
-            .or_else(|| ytdlp::find_new_video_file(&snapshot, dir))
+            .or_else(|| proc::find_new_video_file(&snapshot, dir))
             .map(|p| std::path::absolute(&p).unwrap_or(p))
             .ok_or_else(|| anyhow!("下载完成但未找到产物文件 (目录: {})", dir.display()))
     }
