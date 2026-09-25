@@ -44,6 +44,38 @@ class ACastIE(InfoExtractor):
 941 个模块全部 import 很慢。`extractors.py:8-15`: 默认 `from .lazy_extractors import
 _CLASS_LOOKUP` — 启动时只加载**占位类** (惰性代理), 真类首次使用时才 import 对应模块。
 
+## 2.5 引擎内部其实长这样: extractor 家族 (ast-grep 结构统计)
+
+用 ast-grep (0.45) 实测整个 yt_dlp/extractor 目录:
+
+| 结构 | 数量 |
+|---|---|
+| 直接继承 `InfoExtractor` 的类 | 1176 |
+| 继承**其它 extractor** (内部基类/家族复用) 的类 | 839 |
+| `_VALID_URL = ...` 定义 (可能一个类多条正则) | 1732 |
+
+839 / (1176+839) ≈ 42% 的 extractor 不是平铺的, 而是**家族式继承**。
+以 `bilibili.py` 为例 (`ast-grep outline` 输出), 一个站 = 一棵 4 层继承树、13 个类:
+
+```text
+BilibiliBaseIE(InfoExtractor)          ← 站点级基类: 签名(_sign_wbi)、字幕、评论、
+│                                       章节等一堆共享方法都在这
+├── BiliBiliIE / BiliBiliBangumiIE / ...    ← 每个 URL 形态一个子类,
+│                                        只覆写 _real_extract + _VALID_URL
+├── BilibiliCheeseBaseIE(BilibiliBaseIE)    ← 细分领域(课程)再抽象一层
+│   ├── BilibiliCheeseIE
+│   └── BilibiliCheeseSeasonIE
+└── BilibiliSpaceBaseIE(BilibiliBaseIE)
+    └── BilibiliSpaceListBaseIE
+        ├── BilibiliCollectionListIE   ← 覆写 suitable(), 拦截特定 URL 形态
+        └── BilibiliSeriesListIE
+```
+
+要点: **一个站点不是一个 extractor, 而是一组共享基类 + N 个 URL 形态子类**。
+公共逻辑 (登录/签名/cookie/子方法) 集中在 `*BaseIE`, 子类只声明自己的正则和
+`_real_extract`; 有特殊页面形态冲突时再覆写 `suitable()` 抢 URL。(这也是
+`outline` 这类结构查询工具的价值: 不用 grep 正则, 直接看继承关系与成员。)
+
 ## 3. 信息字典 info_dict 协议
 
 `common.py:120-529` 是 extractor 与核心层的**唯一契约**:

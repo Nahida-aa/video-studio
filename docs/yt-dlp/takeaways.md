@@ -31,24 +31,40 @@
 
 ## 引入多个引擎时做
 
-### 5. 声明式匹配替代硬路由
-- 现状: `EngineRouter` 按 `VideoSource` 枚举 `match`/`handles()` 分发;
-  新增站点要动枚举 + 路由 + source 分类三处。
-- 建议: 学 `_VALID_URL` —— `Engine` 自带 `fn matches(&self, url) -> bool`
-  (几条 URL host/pattern 声明), 路由器取"第一个匹配" + 一个 generic 兜底
-  引擎抄底。引擎多了以后路由表自动消失。
+> 先分清两个层级, 别重复我犯过的错:
+> - **引擎级路由**: `EngineRouter` 在"哪几个引擎"之间选 → 我们自己设计, yt-dlp 没有这层。
+> - **引擎内 extractor 路由**: yt-dlp 用 `_VALID_URL` 声明式匹配自己的 941 个
+>   extractor → 这是 yt-dlp **内部**机制, 只在我们的自研引擎变成"多站点"时才需要照搬。
+
+### 5. 引擎级路由: 显式归属 + 兜底引擎 (独立设计, 不是 _VALID_URL 那套)
+
+- 现状: `EngineRouter` 按 `VideoSource` 枚举硬分发; 新增站点动三处。
+- 为什么不能照搬 yt-dlp: `_VALID_URL` 正则竞争是为了让一个引擎内含 941 个
+  extractor 时"谁先匹配谁上", 靠顺序贪心 + Generic 兜底。跨**引擎**选择如果也
+  用正则竞争, 会出现"babybus 域名被 yt-dlp 也 partial 匹配、谁下"的不确定; 而且
+  我们的自研引擎与 yt-dlp 是**互补**关系 (怕 yt-dlp 爬不了才自研), 不是竞争关系。
+- 建议:
+  1. 每个引擎声明**域名/URL 归属** (显式 host 集, 如 `babybus.com`), 归属确定。
+  2. 归属重叠时按引擎**优先级** (自研引擎 > yt-dlp), 避免贪心歧义。
+  3. 无归属 → **兜底引擎** (yt-dlp) 接走 — 对应 yt-dlp GenericIE 思想, 但只在引擎层。
+  4. 将来引擎内多站点时, 再把交接外包给自己引擎内部的 extractor 机制 (见 #5b)。
+- 这样引擎表里加一行声明即可, 不动主流程; 路由决策集中、可测。
+
+### 5b. 自研引擎变"多站点"时: 才引入 extractor 机制 (对标 yt-dlp)
+
+- 若未来自研引擎要覆盖多个站 (比如又一个 SSR 直链站), 在**引擎内部**照搬
+  yt-dlp 的组织 (extractor.md §2.5):
+  - `fn matches(&self, url) -> bool` 声明式判断 (几个 host/路径 pattern)。
+  - 一个站点一个 `*BaseIE` 类集中公共逻辑 (登录/cookie/签名), 子类只声明
+    `matches` + `extract` — 对应 bilibili.py 的 4 层继承树 (13 类)。
+  - 引擎内也有自己的 generic 回退 (直链探测 + og 标签), 而不是每站一个完整引擎。
+- 现在只有 babybus 一个站, 先不建这层; 第 2 个自研站点出现时再抽。
 
 ### 6. 引擎协议里加"信息字典类型"
 - 现状: `fetch_meta` 返回 `serde_json::Value`, 靠字段名约定。
 - 建议: 定一个最小 `MetaFields` 结构 (`id/title/url/formats/...`), 引擎只填
   它认识的; 驱动层对缺失字段补算 (ext/resolution/时长的字符串形态)。
   这其实是你已经指出的"信息字典协议", yt-dlp 用 20 年验证了它的价值。
-
-### 7. 每站点页面解析策略分层: 专属 extractor vs generic
-- yt-dlp 的分布: 95% 站点只靠 `_EMBED_REGEX`/generic/og meta 就能下。
-- 建议: 给引擎分两类——"专属引擎" (有私有 API/签名, 如 babybus SSR) 与
-  "通用回退" (直链探测 + og 标签 + 嵌入识别)。新站点先试通用回退,
-  不行再写专属, 而不是每站一个完整引擎。
 
 ## 远程期再做
 
@@ -72,4 +88,4 @@
 yt-dlp 为什么能应付 2000+ 站点还活着: **把不变量 (信息字典协议、下载器协议、
 PP 契约) 定得极小, 把可变量 (站点逻辑、网络后端、后处理) 全部插拔化**。
 我们目前的 engine 抽象方向对, 下一步重点是: 统一 HTTP 客户端 + 统一网络异常 +
-declarative 匹配 (声明式 URL 匹配替换枚举硬路由)。
+引擎级路由显式归属 + 兜底 (yt-dlp); 声明式 URL 匹配只在自研引擎内部多站点时才引入。
