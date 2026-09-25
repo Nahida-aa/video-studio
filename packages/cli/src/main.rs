@@ -79,28 +79,31 @@ impl Command {
                     // CLI 不需要进度回调，库自己用 indicatif 渲染。
                     ..Default::default()
                 };
-                let result = download::download(&opts).context("下载失败")?;
-                if let Some(info) = &result.info_path {
-                    eprintln!("[{}] 元信息: {}", result.source, info.display());
+                // 列表页由 download_all 逐条下载, 单视频 URL 退化为一条
+                let results = download::download_all(&opts).context("下载失败")?;
+                for result in &results {
+                    if let Some(info) = &result.info_path {
+                        eprintln!("[{}] 元信息: {}", result.source, info.display());
+                    }
+                    if let Some(base) = &result.base_info_path {
+                        eprintln!("[{}] base_info: {}", result.source, base.display());
+                    }
+                    eprintln!(
+                        "[{}] {}完成{}",
+                        result.source,
+                        if opts.content == DownloadContent::Info {
+                            "元信息"
+                        } else {
+                            "下载"
+                        },
+                        result
+                            .video_id
+                            .as_deref()
+                            .map(|id| format!(" ({id})"))
+                            .unwrap_or_default()
+                    );
+                    println!("{}", result.path.display());
                 }
-                if let Some(base) = &result.base_info_path {
-                    eprintln!("[{}] base_info: {}", result.source, base.display());
-                }
-                eprintln!(
-                    "[{}] {}完成{}",
-                    result.source,
-                    if opts.content == DownloadContent::Info {
-                        "元信息"
-                    } else {
-                        "下载"
-                    },
-                    result
-                        .video_id
-                        .as_deref()
-                        .map(|id| format!(" ({id})"))
-                        .unwrap_or_default()
-                );
-                println!("{}", result.path.display());
                 Ok(())
             }
         }

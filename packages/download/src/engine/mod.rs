@@ -16,10 +16,32 @@ use serde_json::Value;
 use crate::source::VideoSource;
 use crate::DownloadOpts;
 
+/// 批量条目: 列表页里的一个视频。驱动层对 [`detail_url`](EntryMeta::detail_url)
+/// 走既有单视频通道再抓详情页拿直链, 目录组层用 [`group`](EntryMeta::group)。
+#[derive(Debug, Clone)]
+pub struct EntryMeta {
+    /// 所属分组 (列表页组名, 如 `依娜和恰恰`); 作为输出 `<组名>` 层。
+    pub group: Option<String>,
+    /// 视频 ID (纯数字)。
+    pub id: String,
+    /// 显示标题。
+    pub title: Option<String>,
+    /// 详情页 URL (单个视频地址)。
+    pub detail_url: String,
+}
+
 /// 下载引擎抽象。
 pub trait DownloadEngine: Send + Sync {
     /// 路由器据此分发: 该引擎负责哪些来源。
     fn handles(&self, source: VideoSource) -> bool;
+
+    /// 列表页支持 (可选): URL 是列表页且本引擎能枚举条目 → 返回列表; 否则 `Ok(None)`。
+    ///
+    /// 驱动层收到 `Some` 时对每条 [`EntryMeta`] 逐条触发 [`fetch_meta`] +
+    /// [`download`], 非列表 URL 走原单视频流程。默认不列表。
+    fn fetch_entries(&self, _opts: &DownloadOpts) -> anyhow::Result<Option<Vec<EntryMeta>>> {
+        Ok(None)
+    }
 
     /// 抓元信息, 返回全量 JSON (落盘 `ytdlp_info.json` 的内容)。
     ///

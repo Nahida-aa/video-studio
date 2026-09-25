@@ -120,6 +120,8 @@ pub struct DownloadResult {
 ///
 /// 文件命名统一由引擎按 `%(id)s.%(ext)s` 思路落在任务目录
 /// (yt-dlp 模板 / 宝宝巴士 `<ID>.mp4`), `download_video` 返回实际产物路径。
+///
+/// 列表页 URL 会直接报错: 列表语义见 [`download_all`]。
 pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
     let source = source::classify_source(&opts.url)
         .ok_or_else(|| anyhow!("无法识别的视频来源 (需为 http(s) 链接): {}", opts.url))?;
@@ -129,6 +131,92 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
     let router = engine::EngineRouter::builtin();
     let engine = router.route(source)?;
 
+    if engine.fetch_entries(opts)?.is_some() {
+        return Err(anyhow!(
+            "URL 是列表页 (含多视频), 请用 download_all 批量下载: {}",
+            opts.url
+        ));
+    }
+
+    download_one(opts, source, engine, local_id, None)
+}
+
+/// 批量下载: 列表页枚举全部条目逐个下载; 普通视频 URL 退化为单条下载。
+///
+/// 组名优先取列表里的组名 (`EntryMeta::group`), 缺省时仍由元信息推导。
+/// 单条失败不阻断整批: 记录告警继续下一条, 全部条目处理完返回成功的结果集
+/// (调用方从长度与结果看实际落库量)。引擎不支持列表 (`fetch_entries` 返回
+/// `None`) 时等价于 [`download`]。
+pub fn download_all(opts: &DownloadOpts) -> anyhow::Result<Vec<DownloadResult>> {
+    let source = source::classify_source(&opts.url)
+        .ok_or_else(|| anyhow!("无法识别的视频来源 (需为 http(s) 链接): {}", opts.url))?;
+    let local_id = source::extract_video_id(&opts.url);
+
+    let router = engine::EngineRouter::builtin();
+    let engine = router.route(source)?;
+
+    let Some(entries) = engine.fetch_entries(opts)? else {
+        return Ok(vec![download_one(
+            opts,
+            source,
+            engine,
+            local_id,
+            None,
+        )?]);
+    };
+    if entries.is_empty() {
+        return Err(anyhow!("列表页没有枚举到任何条目: {}", opts.url));
+    }
+    let total = entries.len();
+    eprintln!("[batch] 枚举到 {total} 条, 开始逐条下载");
+
+    let mut results = Vec::with_capacity(total);
+    for (i, entry) in entries.into_iter().enumerate() {
+        let one = DownloadOpts {
+            url: entry.detail_url.clone(),
+            ..opts.clone()
+        };
+        match download_one(
+            &one,
+            source,
+            engine,
+            Some(entry.id.clone()),
+            entry.group.as_deref(),
+        ) {
+            Ok(r) => {
+                eprintln!(
+                    "[batch] ({}/{}) {}",
+                    i + 1,
+                    total,
+                    r.dir.display()
+                );
+                results.push(r);
+            }
+            Err(e) => eprintln!(
+                "[batch] ({i}/{total}) {} [{}] 失败: {e:#}",
+                entry.title.as_deref().unwrap_or("-"),
+                entry.id
+            ),
+        }
+    }
+    if results.is_empty() {
+        return Err(anyhow!("全部 {total} 条都下载失败"));
+    }
+    eprintln!("[batch] 完成 {}/{} 条", results.len(), total);
+    Ok(results)
+}
+
+/// 单条下载主流程 (`download` / `download_all` 共用)。
+///
+/// `group_override`: 批量条目用列表组名覆盖元信息推导的组名; `local_id_override`:
+/// 批量条目的 ID 已知, 免去从 URL 提取。
+fn download_one(
+    opts: &DownloadOpts,
+    source: VideoSource,
+    engine: &dyn engine::DownloadEngine,
+    local_id: Option<String>,
+    group_override: Option<&str>,
+) -> anyhow::Result<DownloadResult> {
     std::fs::create_dir_all(&opts.out_dir)
         .with_context(|| format!("创建输出目录失败: {}", opts.out_dir.display()))?;
 
@@ -146,17 +234,21 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
         None
     };
 
-    // 视频 ID: 本地提取 > 元信息解析; 后续可能从产物回填 (见 recover_flat_layout)
-    let mut video_id = local_id
-        .or_else(|| engine::meta_id(&meta))
-        .filter(|s| !s.is_empty());
+    // 视频 ID: 本地提取 (批量条目已知) > 元信息解析; 后续可能从产物回填
+    // (见 recover_flat_layout)
+    let local_id = local_id
+        .filter(|s| !s.is_empty())
+        .or_else(|| engine::meta_id(&meta));
     // 仅 Info 模式强制要求 ID; All 模式缺 ID 时退化为平铺布局继续下载
-    if opts.content == DownloadContent::Info && video_id.is_none() {
+    if opts.content == DownloadContent::Info && local_id.is_none() {
         return Err(anyhow!("无法确定视频 ID (本地与元信息均未解析到)"));
     }
+    let mut video_id = local_id;
 
-    // 组名: 元信息推导; Video 模式无元信息 → None
-    let group = meta.as_ref().and_then(engine::group_from_meta);
+    // 组名: 列表组名优先, 否则元信息推导; Video 模式无元信息 → None
+    let group = group_override
+        .map(str::to_string)
+        .or_else(|| meta.as_ref().and_then(engine::group_from_meta));
 
     // 目标任务目录: <out>/<组名>/<视频ID>; 缺层级时逐级退化
     // (Video 模式无组名; 短链+Video 模式连 ID 都没有 → 平铺由引擎命名)
