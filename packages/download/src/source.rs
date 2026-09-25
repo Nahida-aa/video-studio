@@ -1,18 +1,20 @@
 //! 视频 URL 来源判定与 ID 提取。
 //!
-//! 已知平台: YouTube / Bilibili / TikTok (专属 ID 提取与默认 cookie 探测);
+//! 已知平台: YouTube / Bilibili / TikTok / Babybus (专属 ID 提取与默认 cookie 探测);
 //! 其余 http(s) 链接归为 [`VideoSource::Other`], 交给 yt-dlp 尝试
 //! (它本身支持上千站点)。极简 URL 解析, 不引入 `url` crate。
 
 use strum::{Display, EnumIter, EnumString};
 
-/// 平台来源。字符串形式为小写 (`"youtube"` / `"bilibili"` / `"tiktok"` / `"other"`)。
+/// 平台来源。字符串形式为小写 (`"youtube"` / `"bilibili"` / `"tiktok"` / `"babybus"` / `"other"`)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumIter, EnumString)]
 #[strum(serialize_all = "lowercase")]
 pub enum VideoSource {
     Youtube,
     Bilibili,
     Tiktok,
+    /// 宝宝巴士官网 (自己实现的 SSR 直链引擎)
+    Babybus,
     /// 其他 http(s) 站点, 由 yt-dlp 兜底
     Other,
 }
@@ -72,6 +74,12 @@ pub fn classify_source(url: &str) -> Option<VideoSource> {
     if u.host.ends_with("tiktok.com") {
         return Some(VideoSource::Tiktok);
     }
+    if u.host == "babybus.com"
+        || u.host.ends_with(".babybus.com")
+        || u.host.ends_with(".babybus.cn")
+    {
+        return Some(VideoSource::Babybus);
+    }
     Some(VideoSource::Other)
 }
 
@@ -80,6 +88,7 @@ pub fn extract_video_id(url: &str) -> Option<String> {
     extract_youtube_id(url)
         .or_else(|| extract_bilibili_id(url))
         .or_else(|| extract_tiktok_id(url))
+        .or_else(|| extract_babybus_id(url))
 }
 
 fn is_youtube_id(s: &str) -> bool {
@@ -153,6 +162,20 @@ fn extract_tiktok_id(url: &str) -> Option<String> {
     None
 }
 
+fn extract_babybus_id(url: &str) -> Option<String> {
+    let u = parse_url(url)?;
+    if u.host != "babybus.com" && !u.host.ends_with(".babybus.com") && !u.host.ends_with(".babybus.cn")
+    {
+        return None;
+    }
+    // 详情页: /product/video/detail?video_id=194575&id=...
+    let (_, v) = u
+        .query
+        .iter()
+        .find(|(k, _)| *k == "video_id")?;
+    (!v.is_empty() && v.bytes().all(|b| b.is_ascii_digit())).then(|| v.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,6 +205,14 @@ mod tests {
         assert_eq!(
             classify_source("https://vm.tiktok.com/ZMabcdef/"),
             Some(VideoSource::Tiktok)
+        );
+        assert_eq!(
+            classify_source("https://www.babybus.com/product/video/detail?video_id=194575"),
+            Some(VideoSource::Babybus)
+        );
+        assert_eq!(
+            classify_source("https://cn.babybus.cn/m/p/194575"),
+            Some(VideoSource::Babybus)
         );
         // 未知站点 → Other, 交给 yt-dlp 兜底
         assert_eq!(
@@ -268,12 +299,29 @@ mod tests {
     }
 
     #[test]
+    fn babybus_id() {
+        assert_eq!(
+            extract_video_id(
+                "https://www.babybus.com/product/video/detail?video_id=194575&id=abc"
+            ),
+            Some("194575".to_string())
+        );
+        // 非 babybus 域不提取
+        assert_eq!(extract_video_id("https://example.com/?video_id=194575"), None);
+        // 非数字 ID 不提取
+        assert_eq!(
+            extract_video_id("https://www.babybus.com/?video_id=abc"),
+            None
+        );
+    }
+
+    #[test]
     fn source_names() {
         use std::str::FromStr;
         use strum::IntoEnumIterator;
         // Display: 小写序列化; EnumIter: 可遍历全部变体
         let names: Vec<String> = VideoSource::iter().map(|s| s.to_string()).collect();
-        assert_eq!(names, ["youtube", "bilibili", "tiktok", "other"]);
+        assert_eq!(names, ["youtube", "bilibili", "tiktok", "babybus", "other"]);
 
         // EnumString: FromStr 反解析 (大小写敏感)
         assert_eq!(

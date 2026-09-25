@@ -1,7 +1,9 @@
-//! video-studio 下载模块: YouTube / Bilibili / TikTok 视频下载。
+//! video-studio 下载模块: 多引擎下载 (YouTube / Bilibili / TikTok / 宝宝巴士等)。
 //!
-//! 主流程: URL 分类 → (可选) 抓取元信息 → 组装 yt-dlp 参数 → 带进度条下载
-//! → 定位产物路径。
+//! 主流程: URL 分类 → 引擎路由 → (可选) 抓取元信息 → 下载视频
+//! → 定位产物路径。引擎在 [`engine`] 模块里各自实现获取方式:
+//! yt-dlp 二进制 (三平台 + 其他站点兜底) 与自研 SSR 直链 (宝宝巴士);
+//! 驱动层只负责统一目录布局与落盘, 不感知各引擎细节。
 //!
 //! 默认输出布局 (对齐 LocalDub import 的 group/task 目录结构):
 //!
@@ -11,23 +13,22 @@
 //! <out_dir>/<组名>/<视频ID>/base_info.json
 //! ```
 //!
-//! 视频保留 yt-dlp 原生产物 (mp4/mkv/webm 由平台与格式选择决定),
-//! 不强制合并容器、无转码。组名取自元信息 `uploader`/`playlist_title`
-//! (如 `传说级NPC`), 缺省时为 `unknown`。层级逐级退化:
-//! `--content video` 模式不抓元信息, 无组名层 (`<out_dir>/<视频ID>/`);
-//! 短链连本地 ID 都提不出时平铺在 out_dir 下由 yt-dlp 的 `%(id)s` 命名。
+//! ytdlp_info.json 是约定文件名, 不一定来自 yt-dlp——任何引擎都产这个全量
+//! 元信息文件。视频保留各引擎原生产物, 不强制合并容器、无转码。组名取自
+//! 元信息 `uploader`/`playlist_title` (如 `传说级NPC`), 缺省时为 `unknown`。
+//! 层级逐级退化: `--content video` 模式不抓元信息, 无组名层
+//! (`<out_dir>/<视频ID>/`); 短链连本地 ID 都提不出时平铺在 out_dir 下由引擎
+//! 命名。
 
+pub mod engine;
 pub mod info;
 pub mod source;
-pub mod task;
 pub mod ytdlp;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, anyhow};
-
-use task::{default_cookies, download_video};
 
 pub use info::BaseInfo;
 pub use source::VideoSource;
@@ -118,36 +119,23 @@ pub struct DownloadResult {
 
 /// 下载到 `opts.out_dir`, 返回产物路径。
 ///
-/// 文件命名统一用 yt-dlp 的 `%(id)s.%(ext)s` 模板, 三平台一致
-/// (TikTok/B23 短链本地提不出 ID, 也由 yt-dlp 解析后命名)。
+/// 文件命名统一由引擎按 `%(id)s.%(ext)s` 思路落在任务目录
+/// (yt-dlp 模板 / 宝宝巴士 `<ID>.mp4`), `download_video` 返回实际产物路径。
 pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
     let source = source::classify_source(&opts.url)
         .ok_or_else(|| anyhow!("无法识别的视频来源 (需为 http(s) 链接): {}", opts.url))?;
     let local_id = source::extract_video_id(&opts.url);
 
-    // cookie 解析: 显式指定 > 环境变量已由调用方处理 > 默认路径探测
-    let mut opts = opts.clone();
-    if opts.cookies.is_none() {
-        match default_cookies(source) {
-            Some(p) => {
-                eprintln!("[cookies] 使用默认 {}", p.display());
-                opts.cookies = Some(p);
-            }
-            None if source == VideoSource::Youtube => {
-                eprintln!(
-                    "[cookies] 未找到 data/cookies/youtube.txt; YouTube 风控时需要浏览器导出的 Netscape cookie"
-                );
-            }
-            None => {}
-        }
-    }
+    // 引擎路由: 按来源选择对应的实现 (自研 / yt-dlp)
+    let router = engine::EngineRouter::builtin();
+    let engine = router.route(source)?;
 
     std::fs::create_dir_all(&opts.out_dir)
         .with_context(|| format!("创建输出目录失败: {}", opts.out_dir.display()))?;
 
     // 元信息: 除 Video 模式外都抓; All 模式失败仅告警不阻断视频下载
     let meta = if opts.content != DownloadContent::Video {
-        match info::fetch_meta(&opts) {
+        match engine.fetch_meta(opts) {
             Ok(v) => Some(v),
             Err(e) if opts.content == DownloadContent::All => {
                 eprintln!("[warn] 元信息获取失败 (已忽略): {e:#}");
@@ -161,7 +149,7 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
 
     // 视频 ID: 本地提取 > 元信息解析; 后续可能从产物回填 (见 recover_flat_layout)
     let mut video_id = local_id
-        .or_else(|| info::meta_id(&meta))
+        .or_else(|| engine::meta_id(&meta))
         .filter(|s| !s.is_empty());
     // 仅 Info 模式强制要求 ID; All 模式缺 ID 时退化为平铺布局继续下载
     if opts.content == DownloadContent::Info && video_id.is_none() {
@@ -169,10 +157,10 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
     }
 
     // 组名: 元信息推导; Video 模式无元信息 → None
-    let group = meta.as_ref().and_then(info::group_from_meta);
+    let group = meta.as_ref().and_then(engine::group_from_meta);
 
     // 目标任务目录: <out>/<组名>/<视频ID>; 缺层级时逐级退化
-    // (Video 模式无组名; 短链+Video 模式连 ID 都没有 → 平铺由 yt-dlp %(id)s 命名)
+    // (Video 模式无组名; 短链+Video 模式连 ID 都没有 → 平铺由引擎命名)
     let mut dir = opts.out_dir.clone();
     if let Some(g) = &group {
         dir.push(g);
@@ -206,7 +194,7 @@ pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
             .clone()
             .ok_or_else(|| anyhow!("Info 模式未产出元信息文件"))?
     } else {
-        let mut path = download_video(&opts, &dir)?;
+        let mut path = engine.download(opts, &dir, meta.as_ref())?;
 
         // 元信息随机失败时 (如 TikTok 风控) video_id 为空 → 目录退化平铺, 见
         // [`recover_flat_layout`]。

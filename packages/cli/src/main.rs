@@ -33,9 +33,10 @@ impl From<Content> for DownloadContent {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 下载 YouTube / Bilibili / TikTok 视频
+    /// 下载视频 (引擎自适应: YouTube/Bilibili/TikTok 走 yt-dlp, 宝宝巴士走自研 SSR 直链)
     Download {
-        /// 视频链接 (支持 youtube.com/youtu.be、bilibili.com/b23.tv、tiktok.com 短链)
+        /// 视频链接 (支持 youtube.com/youtu.be、bilibili.com/b23.tv、tiktok.com、
+        /// babybus.com; 其他站点交 yt-dlp 兜底)
         url: String,
         /// 输出根目录 (实际落盘 <root>/<组名>/<视频ID>/; --content video 时无组名层)
         #[arg(short, long, default_value = "downloads")]
