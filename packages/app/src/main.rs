@@ -22,8 +22,8 @@ use ui_gpui::{Button, InputState, Slider, SliderState, SliderValue, bind_input_k
 enum Msg {
     /// 下载百分比 0..100。
     Progress(f32),
-    /// 下载结束（成功或失败）。
-    Done(anyhow::Result<download::DownloadResult>),
+    /// 下载结束（成功或失败；列表页 URL 为多条）。
+    Done(anyhow::Result<Vec<download::DownloadResult>>),
 }
 
 /// 展示用的结果摘要（不直接持有 `DownloadResult`：它没有 Clone）。
@@ -124,18 +124,31 @@ impl DownloadView {
                 self.status = SharedString::from(format!("下载中 {pct:.0}%"));
                 eprintln!("[gui] 进度 {pct:.0}%");
             }
-            Msg::Done(result) => {
+            Msg::Done(results) => {
                 self.downloading = false;
-                match result {
-                    Ok(r) => {
-                        self.status = "下载完成".into();
-                        eprintln!("[gui] 完成，落盘 {}", r.path.display());
-                        self.result = Some(ResultInfo {
-                            source: r.source.to_string(),
-                            group: r.group,
-                            video_id: r.video_id,
-                            path: r.path,
-                        });
+                match results {
+                    Ok(rs) => {
+                        let count = rs.len();
+                        let mut it = rs.into_iter();
+                        if let Some(first) = it.next() {
+                            self.status = if count == 1 {
+                                "下载完成".into()
+                            } else {
+                                SharedString::from(format!("下载完成 ({count} 条)"))
+                            };
+                            eprintln!("[gui] 完成，落盘 {}", first.path.display());
+                            self.result = Some(ResultInfo {
+                                source: first.source.to_string(),
+                                group: first.group,
+                                video_id: first.video_id,
+                                path: first.path,
+                            });
+                            for r in it {
+                                eprintln!("[gui] 完成，落盘 {}", r.path.display());
+                            }
+                        } else {
+                            self.status = "完成，但没有成功条目".into();
+                        }
                     }
                     Err(e) => {
                         eprintln!("[gui] 失败：{e:#}");

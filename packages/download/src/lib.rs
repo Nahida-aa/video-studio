@@ -27,7 +27,7 @@ pub mod source;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, anyhow};
+use anyhow::{Context, anyhow, bail};
 
 pub use info::BaseInfo;
 pub use source::VideoSource;
@@ -116,38 +116,18 @@ pub struct DownloadResult {
     pub base_info_path: Option<PathBuf>,
 }
 
-/// 下载到 `opts.out_dir`, 返回产物路径。
+/// 下载到 `opts.out_dir`, 返回成功条目的结果列表 (唯一公开入口)。
 ///
-/// 文件命名统一由引擎按 `%(id)s.%(ext)s` 思路落在任务目录
-/// (yt-dlp 模板 / 宝宝巴士 `<ID>.mp4`), `download_video` 返回实际产物路径。
+/// 列表页枚举全部条目逐个下载, 普通视频 URL 退化为单条——上层无需区分两者
+/// (yt-dlp 同样只有 extract_info 一个入口, 列表/单视频由返回结果分派)。文件
+/// 命名统一由引擎按 `%(id)s.%(ext)s` 思路落在任务目录 (yt-dlp 模板 / 宝宝巴士
+/// `<ID>.mp4`)。
 ///
-/// 列表页 URL 会直接报错: 列表语义见 [`download_all`]。
-pub fn download(opts: &DownloadOpts) -> anyhow::Result<DownloadResult> {
-    let source = source::classify_source(&opts.url)
-        .ok_or_else(|| anyhow!("无法识别的视频来源 (需为 http(s) 链接): {}", opts.url))?;
-    let local_id = source::extract_video_id(&opts.url);
-
-    // 引擎路由: 按来源选择对应的实现 (自研 / yt-dlp)
-    let router = engine::EngineRouter::builtin();
-    let engine = router.route(source)?;
-
-    if engine.fetch_entries(opts)?.is_some() {
-        return Err(anyhow!(
-            "URL 是列表页 (含多视频), 请用 download_all 批量下载: {}",
-            opts.url
-        ));
-    }
-
-    download_one(opts, source, engine, local_id, None)
-}
-
-/// 批量下载: 列表页枚举全部条目逐个下载; 普通视频 URL 退化为单条下载。
-///
-/// 组名优先取列表里的组名 (`EntryMeta::group`), 缺省时仍由元信息推导。
-/// 单条失败不阻断整批: 记录告警继续下一条, 全部条目处理完返回成功的结果集
-/// (调用方从长度与结果看实际落库量)。引擎不支持列表 (`fetch_entries` 返回
-/// `None`) 时等价于 [`download`]。
-pub fn download_all(opts: &DownloadOpts) -> anyhow::Result<Vec<DownloadResult>> {
+/// 组名优先取列表里的组名 (`EntryMeta::group`), 缺省时由元信息推导。单条失败
+/// 不阻断整批: 记录告警继续下一条, 全部条目处理完返回成功的结果集 (调用方从
+/// 长度与结果看实际落库量)。`opts.playlist_items` 可对列表页条目切片 (语法:
+/// `3` / `1-3` / `1-` / `-3` / `:3`, 逗号分隔), 单视频 URL 忽略该参数。
+pub fn download(opts: &DownloadOpts) -> anyhow::Result<Vec<DownloadResult>> {
     let source = source::classify_source(&opts.url)
         .ok_or_else(|| anyhow!("无法识别的视频来源 (需为 http(s) 链接): {}", opts.url))?;
     let local_id = source::extract_video_id(&opts.url);
@@ -167,8 +147,11 @@ pub fn download_all(opts: &DownloadOpts) -> anyhow::Result<Vec<DownloadResult>> 
     if entries.is_empty() {
         return Err(anyhow!("列表页没有枚举到任何条目: {}", opts.url));
     }
+    let all = entries.len();
+    let entries = select_entries(entries, opts.playlist_items.as_deref())
+        .with_context(|| format!("列表条目切片失败: {}", opts.url))?;
     let total = entries.len();
-    eprintln!("[batch] 枚举到 {total} 条, 开始逐条下载");
+    eprintln!("[batch] 枚举到 {all} 条, 下载 {total} 条");
 
     let mut results = Vec::with_capacity(total);
     for (i, entry) in entries.into_iter().enumerate() {
@@ -206,7 +189,65 @@ pub fn download_all(opts: &DownloadOpts) -> anyhow::Result<Vec<DownloadResult>> 
     Ok(results)
 }
 
-/// 单条下载主流程 (`download` / `download_all` 共用)。
+/// 按 `--playlist-items` 语法切片列表条目; `spec` 为 `None` 时原样返回。
+///
+/// 选中为空即报错: 显式指定了切片却没有命中是配置错误, 不是空列表。
+fn select_entries(
+    entries: Vec<engine::EntryMeta>,
+    spec: Option<&str>,
+) -> anyhow::Result<Vec<engine::EntryMeta>> {
+    let Some(spec) = spec else {
+        return Ok(entries);
+    };
+    let total = entries.len();
+    let indices = parse_playlist_indices(spec, total)?;
+    if indices.is_empty() {
+        bail!("playlist-items {spec:?} 没有选中任何条目 (列表共 {total} 条)");
+    }
+    Ok(indices.into_iter().map(|i| entries[i].clone()).collect())
+}
+
+/// 解析 `--playlist-items` 子集语法 → 0 起始条目下标 (保序去重)。
+///
+/// 支持 yt-dlp `-I` 的常用形态, 逗号分隔: `3` (单条) / `1-3` (闭区间) /
+/// `1-` (到底) / `-3` (前 3 条) / `:3` (同 `-3`)。不支持负数索引与步长
+/// (yt-dlp 支持, 批量限条用不上, 先不引入)。越界段截断到列表末尾。
+fn parse_playlist_indices(spec: &str, total: usize) -> anyhow::Result<Vec<usize>> {
+    let mut picked: Vec<usize> = Vec::new();
+    for seg in spec.split(',') {
+        let seg = seg.trim();
+        if seg.is_empty() {
+            bail!("playlist-items 有空段 (连续逗号): {spec:?}");
+        }
+        let (start_s, end_s) = seg.split_once(['-', ':']).unwrap_or((seg, seg));
+        let start: usize = if start_s.is_empty() {
+            1
+        } else {
+            start_s
+                .parse()
+                .with_context(|| format!("playlist-items 段 {seg:?} 起始序号非法"))?
+        };
+        let end: usize = if end_s.is_empty() {
+            total
+        } else {
+            end_s
+                .parse()
+                .with_context(|| format!("playlist-items 段 {seg:?} 结束序号非法"))?
+        };
+        if start == 0 {
+            bail!("条目序号从 1 开始, playlist-items 段 {seg:?} 非法");
+        }
+        for n in start..=end.min(total) {
+            let idx = n - 1;
+            if !picked.contains(&idx) {
+                picked.push(idx);
+            }
+        }
+    }
+    Ok(picked)
+}
+
+/// 单条下载主流程 (列表条目与单视频 URL 两路共用)。
 ///
 /// `group_override`: 批量条目用列表组名覆盖元信息推导的组名; `local_id_override`:
 /// 批量条目的 ID 已知, 免去从 URL 提取。
@@ -438,5 +479,29 @@ mod tests {
         assert!(product.exists(), "归位失败时产物原地不动");
 
         std::fs::remove_dir_all(&out).unwrap();
+    }
+
+    #[test]
+    fn playlist_indices_forms() {
+        let picks = |spec: &str, total: usize| parse_playlist_indices(spec, total).unwrap();
+        assert_eq!(picks("2", 10), vec![1]);
+        assert_eq!(picks("1-3", 10), vec![0, 1, 2]);
+        assert_eq!(picks("2-", 5), vec![1, 2, 3, 4]);
+        assert_eq!(picks("-3", 5), vec![0, 1, 2]);
+        assert_eq!(picks(":3", 5), vec![0, 1, 2]);
+        assert_eq!(picks("5,2", 10), vec![4, 1], "按给定顺序输出");
+        assert_eq!(picks("1,1,2", 10), vec![0, 1], "重复段去重");
+        assert_eq!(picks("1-3", 2), vec![0, 1], "区间截断到列表末尾");
+        assert_eq!(picks(" 2 , 4 ", 10), vec![1, 3], "容忍段内空白");
+        assert!(picks("9", 2).is_empty(), "越界为空 → select 层报错");
+        assert!(picks("5-2", 10).is_empty(), "倒序区间为空");
+    }
+
+    #[test]
+    fn playlist_indices_rejects_bad_syntax() {
+        assert!(parse_playlist_indices("0", 10).is_err(), "序号从 1 开始");
+        assert!(parse_playlist_indices("a", 10).is_err());
+        assert!(parse_playlist_indices("1,,2", 10).is_err(), "连续逗号");
+        assert!(parse_playlist_indices("1-2-3", 10).is_err(), "多段区间");
     }
 }

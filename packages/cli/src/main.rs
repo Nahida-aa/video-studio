@@ -44,13 +44,14 @@ enum Command {
         /// 下载内容
         #[arg(short, long, value_enum, default_value_t = Content::All)]
         content: Content,
-        /// Netscape 格式 cookie 文件 (兜底 env VIDEO_STUDIO_COOKIES)
+        /// Netscape 格式 cookie 文件 (兜底 env VIDEO_STUDIO_COOKIES; 宝宝巴士引擎忽略)
         #[arg(long)]
         cookies: Option<PathBuf>,
-        /// 代理地址, 如 http://127.0.0.1:7890 (兜底 env VIDEO_STUDIO_PROXY)
+        /// 代理地址, 如 http://127.0.0.1:7890 (兜底 env VIDEO_STUDIO_PROXY; 宝宝巴士引擎忽略)
         #[arg(long)]
         proxy: Option<String>,
-        /// 合集/分 P 取第几集 (默认取 URL 里 list=/p= 参数, 都没有则单视频)
+        /// 合集取第几集, 如 1-2 / 3 / -5 (yt-dlp 站点透传; 宝宝巴士列表页在驱动层
+        /// 切片; 默认取 URL 里 list=/p= 参数, 都没有则单视频)
         #[arg(long)]
         playlist_items: Option<String>,
     },
@@ -79,8 +80,8 @@ impl Command {
                     // CLI 不需要进度回调，库自己用 indicatif 渲染。
                     ..Default::default()
                 };
-                // 列表页由 download_all 逐条下载, 单视频 URL 退化为一条
-                let results = download::download_all(&opts).context("下载失败")?;
+                // 列表页枚举条目逐条下载 (playlist_items 可切片), 单视频 URL 退化为一条
+                let results = download::download(&opts).context("下载失败")?;
                 for result in &results {
                     if let Some(info) = &result.info_path {
                         eprintln!("[{}] 元信息: {}", result.source, info.display());
