@@ -4,15 +4,15 @@
 //! 输入可以是文件或目录:
 //!
 //! - 文件: 输出缺省与源同目录同名, 扩展名按音频容器选择。
-//! - 目录: 递归遍历视频文件, 结构镜像到 `<输出根>/<目录名>/...`
-//!   (cp -r 语义: 输入目录自身的名字保留在输出里)。单个失败不阻断,
-//!   末尾汇总; 输出缺省为输入目录自身 (音频落在源视频旁边)。
+//! - 目录: 递归遍历视频文件, 音频**平铺**到 `<输出根>/<目录名>/<源文件名>.<音频扩展名>`
+//!   (不嵌套, 一层归拢; 多个组的视频请按组分别跑, 同名产物会冲突报错跳过)。
+//!   单个失败不阻断, 末尾汇总; 输出缺省为输入目录自身 (音频落在源视频旁边)。
 //!
 //! 输出已存在默认跳过 (幂等重跑), `--overwrite` 强制重做。
 //!
 //! ```sh
 //! cargo run -p tools --bin extract-audio -- downloads/依娜和恰恰 -o out
-//! # → out/依娜和恰恰/<标题_ID>/<标题>.m4a
+//! # → out/依娜和恰恰/<标题>.m4a
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -142,6 +142,7 @@ fn run_dir(args: &Args) -> anyhow::Result<()> {
         .map(Path::to_path_buf)
         .unwrap_or_else(|| root.clone());
     let (mut done, mut skipped, mut failed) = (0u32, 0u32, 0u32);
+    let mut seen = std::collections::HashSet::new();
     for src in &srcs {
         let r = (|| {
             let info = probe(src)?;
@@ -153,8 +154,10 @@ fn run_dir(args: &Args) -> anyhow::Result<()> {
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let dest = mirrored_dest(root, src, &out_root)?
-                .with_file_name(format!("{stem}.{ext}"));
+            let dest = flat_dest(root, src, &out_root)?.with_file_name(format!("{stem}.{ext}"));
+            if !seen.insert(dest.clone()) {
+                bail!("同名产物冲突 (扁平布局): {}", dest.display());
+            }
             extract_to(src, &dest, &codec_arg, args.overwrite)
         })();
         match r {
@@ -238,15 +241,15 @@ fn extract_to(src: &Path, dest: &Path, codec_arg: &str, overwrite: bool) -> anyh
     Ok(true)
 }
 
-/// 目录模式的输出路径: `<输出根>/<输入目录名>/<源相对路径>` (cp -r 镜像语义)。
-fn mirrored_dest(input_root: &Path, src: &Path, out_root: &Path) -> anyhow::Result<PathBuf> {
-    let rel = src
-        .strip_prefix(input_root)
-        .with_context(|| format!("{} 不在 {} 之下", src.display(), input_root.display()))?;
+/// 目录模式的输出路径 (扁平, 不嵌套): `<输出根>/<输入目录名>/<源文件名>`。
+fn flat_dest(input_root: &Path, src: &Path, out_root: &Path) -> anyhow::Result<PathBuf> {
     let base = input_root
         .file_name()
         .ok_or_else(|| anyhow!("无法确定目录名: {}", input_root.display()))?;
-    Ok(out_root.join(base).join(rel))
+    let name = src
+        .file_name()
+        .ok_or_else(|| anyhow!("源没有文件名: {}", src.display()))?;
+    Ok(out_root.join(base).join(name))
 }
 
 /// 目录里的视频文件 (递归); 按扩展名白名单过滤, `.part` 等天然被排除。
@@ -327,17 +330,16 @@ mod tests {
     }
 
     #[test]
-    fn mirrored_dest_keeps_input_dir_name() {
+    fn flat_dest_keeps_input_dir_name_only() {
         let root = Path::new("/dl/依娜和恰恰");
         let src = Path::new("/dl/依娜和恰恰/预告_194627/预告.mp4");
         assert_eq!(
-            mirrored_dest(root, src, Path::new("out")).unwrap(),
-            PathBuf::from("out/依娜和恰恰/预告_194627/预告.mp4")
+            flat_dest(root, src, Path::new("out")).unwrap(),
+            PathBuf::from("out/依娜和恰恰/预告.mp4"),
+            "扁平: 不保留每集子目录层"
         );
-        // 根目录之外的源必须报错而不是拼出错误路径
-        assert!(mirrored_dest(root, Path::new("/dl/其他/x.mp4"), Path::new("out")).is_err());
         // 无名字的根 (如 "/") 报错
-        assert!(mirrored_dest(Path::new("/"), Path::new("/x.mp4"), Path::new("out")).is_err());
+        assert!(flat_dest(Path::new("/"), Path::new("/x.mp4"), Path::new("out")).is_err());
     }
 
     #[test]
