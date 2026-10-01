@@ -7,6 +7,10 @@
 //! extractor 机制 (见 docs/yt-dlp takeaways.md #5b)。
 //!
 //! 不代理 (`opts.proxy` 忽略): 这是国内站, 走代理反而可能绕远/被墙。
+//!
+//! 产物写 `<ID>.mp4.part` 中转、完成后 rename 成最终名: "存在即完整" 由此
+//! 成立, 下载层据此跳过已存在产物 (`opts.overwrite` 强制重下), 对齐 yt-dlp
+//! 默认态 (跳视频、刷新元信息)。
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -85,14 +89,6 @@ impl DownloadEngine for AaDlEngine {
         dir: &Path,
         meta: Option<&serde_json::Value>,
     ) -> anyhow::Result<std::path::PathBuf> {
-        let url = match meta.and_then(|m| m.get("url")).and_then(|v| v.as_str()) {
-            Some(u) => u.to_string(),
-            None => {
-                let page = fetch_page(&opts.url)?;
-                parse_video_detail(&page)?.url
-            }
-        };
-
         let id = extract_video_id(&opts.url)
             .ok_or_else(|| anyhow!("无法从 URL 提取 video_id: {}", opts.url))?;
         let dest = dir.join(format!("{id}.mp4"));
@@ -101,6 +97,24 @@ impl DownloadEngine for AaDlEngine {
             .on_progress
             .as_ref()
             .map(|cb| cb.as_ref() as &dyn Fn(f32));
+
+        // 跳过判定放在取页面之前: Video 模式连详情页 GET 都省掉
+        if !opts.overwrite && dest.is_file() {
+            eprintln!("[babybus] 已存在, 跳过: {}", dest.display());
+            if let Some(cb) = on_progress {
+                cb(100.0);
+            }
+            return Ok(std::path::absolute(&dest).unwrap_or(dest));
+        }
+
+        let url = match meta.and_then(|m| m.get("url")).and_then(|v| v.as_str()) {
+            Some(u) => u.to_string(),
+            None => {
+                let page = fetch_page(&opts.url)?;
+                parse_video_detail(&page)?.url
+            }
+        };
+
         download_with_progress(&url, &dest, on_progress)?;
         Ok(std::path::absolute(&dest).unwrap_or(dest))
     }
@@ -224,9 +238,15 @@ fn download_with_progress(
             .unwrap_or_else(|_| ProgressStyle::default_bar()),
     );
 
+    // .part 中转 (对齐 yt-dlp, 不做续传): 中断只留临时文件, 完成才落到最终名,
+    // "dest 存在 ⇒ 完整" 由此成立, 引擎的存在性跳过才安全
+    let mut part_os = dest.as_os_str().to_os_string();
+    part_os.push(".part");
+    let part = Path::new(&part_os);
+
     let mut reader = body.into_reader();
-    let mut file = std::fs::File::create(dest)
-        .with_context(|| format!("创建产物 {} 失败", dest.display()))?;
+    let mut file = std::fs::File::create(part)
+        .with_context(|| format!("创建临时文件 {} 失败", part.display()))?;
 
     let mut done: u64 = 0;
     let mut buf = vec![0u8; 256 * 1024];
@@ -245,6 +265,8 @@ fn download_with_progress(
         }
     }
     file.flush()?;
+    drop(file);
+    std::fs::rename(part, dest).with_context(|| format!("落盘 {} 失败", dest.display()))?;
     pb.finish_and_clear();
     eprintln!("[babybus] 完成: {}", dest.display());
     Ok(())
@@ -437,5 +459,38 @@ mod tests {
             list_page_base("https://www.babybus.com/product/video"),
             "https://www.babybus.com"
         );
+    }
+
+    /// 跳过已存在产物 (无网络): meta = None (Video 模式) 时跳过判定发生在
+    /// 详情页 GET 之前, 整个调用不发起任何请求。
+    #[test]
+    fn skips_existing_product_without_network() {
+        let dir = std::path::PathBuf::from("tmp/aa-dl-skip-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("194575.mp4");
+        std::fs::write(&dest, b"old-bytes").unwrap();
+
+        let seen = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let seen_cb = seen.clone();
+        let opts = DownloadOpts {
+            url: "https://www.babybus.com/product/video/detail?video_id=194575".into(),
+            out_dir: dir.clone(),
+            on_progress: Some(std::sync::Arc::new(move |pct: f32| {
+                seen_cb.store(pct as u32, std::sync::atomic::Ordering::SeqCst);
+            })),
+            ..Default::default()
+        };
+
+        let got = AaDlEngine.download(&opts, &dir, None).unwrap();
+        assert_eq!(got, std::path::absolute(&dest).unwrap());
+        assert_eq!(
+            std::fs::read(&dest).unwrap(),
+            b"old-bytes",
+            "已存在产物不得被覆盖"
+        );
+        assert_eq!(seen.load(std::sync::atomic::Ordering::SeqCst), 100, "跳过也要回调 100%");
+
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

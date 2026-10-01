@@ -46,15 +46,7 @@ impl DownloadEngine for YtDlpEngine {
         let mut opts = opts.clone();
         apply_default_cookies(&mut opts);
 
-        let mut args: Vec<String> = vec![
-            // 官方推荐格式: 最佳视频+最佳音频合并, 无分离流时退单文件
-            "-f".into(),
-            "bv*+ba/b".into(),
-            // 不指定 --merge-output-format: 保留 yt-dlp 原生容器选择 (mkv/webm/mp4),
-            // 避免额外 remux; 扩展名由平台产物决定
-            "-o".into(),
-            dir.join("%(id)s.%(ext)s").to_string_lossy().into(),
-        ];
+        let mut args = download_args(&opts, dir);
         args.extend(common_args(&opts));
 
         let on_progress: Option<&dyn Fn(f32)> = opts
@@ -70,6 +62,25 @@ impl DownloadEngine for YtDlpEngine {
             .map(|p| std::path::absolute(&p).unwrap_or(p))
             .ok_or_else(|| anyhow!("下载完成但未找到产物文件 (目录: {})", dir.display()))
     }
+}
+
+/// 下载阶段专属参数 (fetch_meta 的 `--dump-json` 不需要): 输出模板 + 覆盖语义。
+fn download_args(opts: &DownloadOpts, dir: &Path) -> Vec<String> {
+    let mut args: Vec<String> = vec![
+        // 官方推荐格式: 最佳视频+最佳音频合并, 无分离流时退单文件
+        "-f".into(),
+        "bv*+ba/b".into(),
+        // 不指定 --merge-output-format: 保留 yt-dlp 原生容器选择 (mkv/webm/mp4),
+        // 避免额外 remux; 扩展名由平台产物决定
+        "-o".into(),
+        dir.join("%(id)s.%(ext)s").to_string_lossy().into(),
+    ];
+    // 默认 (overwrite=false) 不加旗标: yt-dlp 本就跳过完整存在的产物
+    // ("has already been downloaded", 引擎靠该输出行回填产物路径)
+    if opts.overwrite {
+        args.push("--force-overwrites".into());
+    }
+    args
 }
 
 /// 把默认 cookie 探测定进 opts 并打印提示 (逻辑从驱动层收进来, 只对 yt-dlp 有意义)。
@@ -180,5 +191,24 @@ mod tests {
             assert!(e.handles(s));
         }
         assert!(!e.handles(VideoSource::Babybus));
+    }
+
+    #[test]
+    fn download_args_overwrite_flag() {
+        let build = |overwrite: bool| {
+            download_args(
+                &DownloadOpts {
+                    overwrite,
+                    ..Default::default()
+                },
+                Path::new("out"),
+            )
+        };
+        assert!(!build(false).iter().any(|a| a == "--force-overwrites"));
+        assert!(build(true).iter().any(|a| a == "--force-overwrites"));
+        // 输出模板不受影响
+        assert!(build(true)
+            .windows(2)
+            .any(|w| w[0] == "-o" && w[1].ends_with("%(id)s.%(ext)s")));
     }
 }

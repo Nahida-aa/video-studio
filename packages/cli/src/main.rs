@@ -54,6 +54,9 @@ enum Command {
         /// 切片; 默认取 URL 里 list=/p= 参数, 都没有则单视频)
         #[arg(long)]
         playlist_items: Option<String>,
+        /// 产物已存在时强制重新下载 (默认跳过已存在的完整视频, 元信息仍刷新)
+        #[arg(long)]
+        overwrite: bool,
     },
 }
 
@@ -67,6 +70,7 @@ impl Command {
                 cookies,
                 proxy,
                 playlist_items,
+                overwrite,
             } => {
                 let cookies = cookies.or_else(|| env_path("VIDEO_STUDIO_COOKIES"));
                 let proxy = proxy.or_else(|| env_str("VIDEO_STUDIO_PROXY"));
@@ -77,6 +81,7 @@ impl Command {
                     cookies,
                     proxy,
                     playlist_items,
+                    overwrite,
                     // CLI 不需要进度回调，库自己用 indicatif 渲染。
                     ..Default::default()
                 };

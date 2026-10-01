@@ -65,6 +65,9 @@ pub struct DownloadOpts {
     pub playlist_items: Option<String>,
     /// 视频下载进度回调 (0..100)。为 `None` 时库自己用 indicatif 渲染终端进度条。
     pub on_progress: Option<ProgressCallback>,
+    /// 产物已存在时强制重新下载。默认 `false`: 跳过已存在的完整视频文件
+    /// (元信息 json 照常刷新), 对齐 yt-dlp 默认态。
+    pub overwrite: bool,
 }
 
 // 手写 Debug：`ProgressCallback` 是 `dyn Fn`，没有 Debug 实现，derive 会失败。
@@ -81,6 +84,7 @@ impl std::fmt::Debug for DownloadOpts {
                 "on_progress",
                 &self.on_progress.as_ref().map(|_| "<callback>"),
             )
+            .field("overwrite", &self.overwrite)
             .finish()
     }
 }
@@ -95,6 +99,7 @@ impl Default for DownloadOpts {
             proxy: None,
             playlist_items: None,
             on_progress: None,
+            overwrite: false,
         }
     }
 }
