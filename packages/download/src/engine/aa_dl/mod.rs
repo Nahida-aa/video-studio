@@ -8,9 +8,9 @@
 //!
 //! 不代理 (`opts.proxy` 忽略): 这是国内站, 走代理反而可能绕远/被墙。
 //!
-//! 产物写 `<ID>.mp4.part` 中转、完成后 rename 成最终名: "存在即完整" 由此
-//! 成立, 下载层据此跳过已存在产物 (`opts.overwrite` 强制重下), 对齐 yt-dlp
-//! 默认态 (跳视频、刷新元信息)。
+//! 产物名优先标题 (meta.title), 缺省 `<ID>`; 产物写 `<产物名>.mp4.part` 中转、
+//! 完成后 rename 成最终名: "存在即完整" 由此成立, 下载层据此跳过已存在产物
+//! (`opts.overwrite` 强制重下), 对齐 yt-dlp 默认态 (跳视频、刷新元信息)。
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -91,7 +91,10 @@ impl DownloadEngine for AaDlEngine {
     ) -> anyhow::Result<std::path::PathBuf> {
         let id = extract_video_id(&opts.url)
             .ok_or_else(|| anyhow!("无法从 URL 提取 video_id: {}", opts.url))?;
-        let dest = dir.join(format!("{id}.mp4"));
+        // 产物名优先标题 (meta.title, 与驱动层 <标题_ID> 目录同源), 缺省用 ID
+        let title = meta.and_then(|m| m.get("title")).and_then(|v| v.as_str());
+        let stem = super::sanitize_title(title).unwrap_or_else(|| id.clone());
+        let dest = dir.join(format!("{stem}.mp4"));
 
         let on_progress: Option<&dyn Fn(f32)> = opts
             .on_progress
@@ -490,6 +493,36 @@ mod tests {
             "已存在产物不得被覆盖"
         );
         assert_eq!(seen.load(std::sync::atomic::Ordering::SeqCst), 100, "跳过也要回调 100%");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// 产物名优先标题: meta.title 决定产物文件名 (经跳过路径验证, 无网络)。
+    #[test]
+    fn names_product_by_title_from_meta() {
+        let dir = std::path::PathBuf::from("tmp/aa-dl-title-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let meta = serde_json::json!({"id": "194627"});
+        let opts = DownloadOpts {
+            url: "https://www.babybus.com/product/video/detail?video_id=194627".into(),
+            out_dir: dir.clone(),
+            ..Default::default()
+        };
+
+        // 无标题 → 产物名是 ID; 预置 <ID>.mp4 → 跳过路径命中, 无网络
+        std::fs::write(dir.join("194627.mp4"), b"id-named").unwrap();
+        let got = AaDlEngine.download(&opts, &dir, Some(&meta)).unwrap();
+        assert!(got.ends_with("194627.mp4"), "meta.title 缺失时用 ID");
+
+        // 有标题 → 产物名清洗后拼 .mp4 (：→_)
+        let titled = serde_json::json!({"id": "194627", "title": "预告：龙凤胎宝贝的vlog"});
+        let dest = dir.join("预告_龙凤胎宝贝的vlog.mp4");
+        std::fs::write(&dest, b"title-named").unwrap();
+        let got = AaDlEngine.download(&opts, &dir, Some(&titled)).unwrap();
+        assert_eq!(got, std::path::absolute(&dest).unwrap());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"title-named", "不被覆盖");
 
         std::fs::remove_dir_all(&dir).unwrap();
     }

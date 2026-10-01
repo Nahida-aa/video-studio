@@ -36,17 +36,17 @@ impl DownloadEngine for YtDlpEngine {
             .ok_or_else(|| anyhow!("yt-dlp --dump-json 输出无法解析"))
     }
 
-    /// 下载视频到 `dir` (yt-dlp 自解析, 不需要 meta)。
+    /// 下载视频到 `dir` (产物名由 meta 决定: 有标题用 `%(title)s`, 无标题用 `%(id)s`)。
     fn download(
         &self,
         opts: &DownloadOpts,
         dir: &Path,
-        _meta: Option<&serde_json::Value>,
+        meta: Option<&serde_json::Value>,
     ) -> anyhow::Result<PathBuf> {
         let mut opts = opts.clone();
         apply_default_cookies(&mut opts);
 
-        let mut args = download_args(&opts, dir);
+        let mut args = download_args(&opts, dir, meta);
         args.extend(common_args(&opts));
 
         let on_progress: Option<&dyn Fn(f32)> = opts
@@ -65,7 +65,15 @@ impl DownloadEngine for YtDlpEngine {
 }
 
 /// 下载阶段专属参数 (fetch_meta 的 `--dump-json` 不需要): 输出模板 + 覆盖语义。
-fn download_args(opts: &DownloadOpts, dir: &Path) -> Vec<String> {
+fn download_args(opts: &DownloadOpts, dir: &Path, meta: Option<&serde_json::Value>) -> Vec<String> {
+    // 产物名优先标题 (yt-dlp 自行清洗文件名); 无标题 (Video 模式 / 元信息
+    // 失败) 用 %(id)s —— 文件名即 ID, 保证 recover_flat_layout 能回填
+    let title = meta.and_then(|m| m.get("title")).and_then(|v| v.as_str());
+    let template = if super::sanitize_title(title).is_some() {
+        "%(title)s.%(ext)s"
+    } else {
+        "%(id)s.%(ext)s"
+    };
     let mut args: Vec<String> = vec![
         // 官方推荐格式: 最佳视频+最佳音频合并, 无分离流时退单文件
         "-f".into(),
@@ -73,7 +81,7 @@ fn download_args(opts: &DownloadOpts, dir: &Path) -> Vec<String> {
         // 不指定 --merge-output-format: 保留 yt-dlp 原生容器选择 (mkv/webm/mp4),
         // 避免额外 remux; 扩展名由平台产物决定
         "-o".into(),
-        dir.join("%(id)s.%(ext)s").to_string_lossy().into(),
+        dir.join(template).to_string_lossy().into(),
     ];
     // 默认 (overwrite=false) 不加旗标: yt-dlp 本就跳过完整存在的产物
     // ("has already been downloaded", 引擎靠该输出行回填产物路径)
@@ -202,13 +210,36 @@ mod tests {
                     ..Default::default()
                 },
                 Path::new("out"),
+                None,
             )
         };
         assert!(!build(false).iter().any(|a| a == "--force-overwrites"));
         assert!(build(true).iter().any(|a| a == "--force-overwrites"));
-        // 输出模板不受影响
-        assert!(build(true)
-            .windows(2)
-            .any(|w| w[0] == "-o" && w[1].ends_with("%(id)s.%(ext)s")));
+    }
+
+    #[test]
+    fn download_args_template_by_title() {
+        let build = |meta: Option<serde_json::Value>| {
+            download_args(&DownloadOpts::default(), Path::new("out"), meta.as_ref())
+        };
+        let template_of = |args: &[String]| {
+            args.windows(2)
+                .find(|w| w[0] == "-o")
+                .map(|w| w[1].rsplit('/').next().unwrap().to_string())
+        };
+        assert_eq!(
+            template_of(&build(Some(serde_json::json!({"title": "动物派对"})))).as_deref(),
+            Some("%(title)s.%(ext)s")
+        );
+        // 无 title / title 为 null / 清洗后为空 → ID 模板兜底 (recover 依赖)
+        assert_eq!(template_of(&build(None)).as_deref(), Some("%(id)s.%(ext)s"));
+        assert_eq!(
+            template_of(&build(Some(serde_json::json!({"title": null})))).as_deref(),
+            Some("%(id)s.%(ext)s")
+        );
+        assert_eq!(
+            template_of(&build(Some(serde_json::json!({"title": "  "})))).as_deref(),
+            Some("%(id)s.%(ext)s")
+        );
     }
 }

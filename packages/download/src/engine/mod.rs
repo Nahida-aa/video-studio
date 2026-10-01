@@ -101,6 +101,11 @@ fn sanitize_text(s: &str) -> String {
         .join("_")
 }
 
+/// 清洗标题用于产物命名; 缺省或清洗后为空返回 `None` (调用方退化为 ID)。
+pub(crate) fn sanitize_title(title: Option<&str>) -> Option<String> {
+    title.map(sanitize_text).filter(|s| !s.is_empty())
+}
+
 /// 引擎路由器: 注册全部内置引擎, 按来源分发。
 pub struct EngineRouter {
     engines: Vec<Box<dyn DownloadEngine>>,

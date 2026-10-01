@@ -8,15 +8,16 @@
 //! 默认输出布局 (对齐 LocalDub import 的 group/task 目录结构):
 //!
 //! ```text
-//! <out_dir>/<组名>/<视频ID>/<视频ID>.<原始扩展名>
-//! <out_dir>/<组名>/<视频ID>/ytdlp_info.json
-//! <out_dir>/<组名>/<视频ID>/base_info.json
+//! <out_dir>/<组名>/<标题_ID>/<标题>.<原始扩展名>
+//! <out_dir>/<组名>/<标题_ID>/ytdlp_info.json
+//! <out_dir>/<组名>/<标题_ID>/base_info.json
 //! ```
 //!
 //! ytdlp_info.json 是约定文件名, 不一定来自 yt-dlp——任何引擎都产这个全量
 //! 元信息文件。视频保留各引擎原生产物, 不强制合并容器、无转码。组名取自
 //! 元信息 `uploader`/`playlist_title` (如 `传说级NPC`), 缺省时为 `unknown`。
-//! 层级逐级退化: `--content video` 模式不抓元信息, 无组名层
+//! 层级逐级退化: 标题缺失 (Video 模式 / 站点无标题) 时任务目录与产物名都
+//! 退化为纯 ID; `--content video` 模式不抓元信息, 无组名层
 //! (`<out_dir>/<视频ID>/`); 短链连本地 ID 都提不出时平铺在 out_dir 下由引擎
 //! 命名。
 
@@ -124,9 +125,10 @@ pub struct DownloadResult {
 /// 下载到 `opts.out_dir`, 返回成功条目的结果列表 (唯一公开入口)。
 ///
 /// 列表页枚举全部条目逐个下载, 普通视频 URL 退化为单条——上层无需区分两者
-/// (yt-dlp 同样只有 extract_info 一个入口, 列表/单视频由返回结果分派)。文件
-/// 命名统一由引擎按 `%(id)s.%(ext)s` 思路落在任务目录 (yt-dlp 模板 / 宝宝巴士
-/// `<ID>.mp4`)。
+/// (yt-dlp 同样只有 extract_info 一个入口, 列表/单视频由返回结果分派)。
+/// 产物名优先标题: 任务目录 `<标题_ID>`, 产物文件 `<标题>.<ext>` (yt-dlp
+/// `%(title)s` 模板 / 宝宝巴士 `<标题>.mp4`); 标题缺失时目录与文件都退化为
+/// 纯 ID——ytdlp 的 `%(id)s` 兜底保证 recover_flat_layout 能从产物名回填 ID。
 ///
 /// 组名优先取列表里的组名 (`EntryMeta::group`), 缺省时由元信息推导。单条失败
 /// 不阻断整批: 记录告警继续下一条, 全部条目处理完返回成功的结果集 (调用方从
@@ -252,6 +254,15 @@ fn parse_playlist_indices(spec: &str, total: usize) -> anyhow::Result<Vec<usize>
     Ok(picked)
 }
 
+/// 任务目录名: `<标题_ID>`, 标题缺省 (或清洗后为空) 退化为 `<ID>`。
+/// 标题与产物文件名同源 (meta.title), 保证目录名与文件名互相印证。
+fn task_dir_name(title: Option<&str>, video_id: &str) -> String {
+    match engine::sanitize_title(title) {
+        Some(t) => format!("{t}_{video_id}"),
+        None => video_id.to_string(),
+    }
+}
+
 /// 单条下载主流程 (列表条目与单视频 URL 两路共用)。
 ///
 /// `group_override`: 批量条目用列表组名覆盖元信息推导的组名; `local_id_override`:
@@ -296,14 +307,19 @@ fn download_one(
         .map(str::to_string)
         .or_else(|| meta.as_ref().and_then(engine::group_from_meta));
 
-    // 目标任务目录: <out>/<组名>/<视频ID>; 缺层级时逐级退化
-    // (Video 模式无组名; 短链+Video 模式连 ID 都没有 → 平铺由引擎命名)
+    // 目标任务目录: <out>/<组名>/<标题_ID>; 缺层级时逐级退化
+    // (标题缺省 → 目录退化为 <ID>; Video 模式无组名; 短链+Video 模式连 ID
+    // 都没有 → 平铺由引擎命名)
+    let title = meta
+        .as_ref()
+        .and_then(|m| m.get("title"))
+        .and_then(|v| v.as_str());
     let mut dir = opts.out_dir.clone();
     if let Some(g) = &group {
         dir.push(g);
     }
     if let Some(id) = &video_id {
-        dir.push(id);
+        dir.push(task_dir_name(title, id));
     }
 
     // 元信息落盘 (Info/All 模式): 全量 ytdlp_info.json + 精简 base_info.json
@@ -508,5 +524,18 @@ mod tests {
         assert!(parse_playlist_indices("a", 10).is_err());
         assert!(parse_playlist_indices("1,,2", 10).is_err(), "连续逗号");
         assert!(parse_playlist_indices("1-2-3", 10).is_err(), "多段区间");
+    }
+
+    #[test]
+    fn task_dir_names() {
+        assert_eq!(task_dir_name(Some("动物派对"), "194575"), "动物派对_194575");
+        assert_eq!(
+            task_dir_name(Some("预告：龙凤胎宝贝的vlog"), "194627"),
+            "预告_龙凤胎宝贝的vlog_194627",
+            "非法字符清洗为 _"
+        );
+        assert_eq!(task_dir_name(None, "194575"), "194575");
+        assert_eq!(task_dir_name(Some(""), "194575"), "194575", "空标题退化");
+        assert_eq!(task_dir_name(Some("  "), "194575"), "194575", "纯空白退化");
     }
 }
