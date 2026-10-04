@@ -45,7 +45,8 @@ extract-audio file *args:
     cargo run -q -p tools --bin extract-audio -- "{{file}}" {{args}}
 
 # 把多格漫画长图切成紧致子图 (vision-lab 的 ocr-layout, 跨仓库调用)
-# 默认输出 <目录>/out/; --preview 只出带框原图供人工核对, 不裁剪
-# 例: just split "data/原神/xinzoruo/2026/09/03" --preview
+# 默认输出 <目录>/out/; --mode sprite|free|auto (默认 auto: 组内等大 → sprite, 否则 free)
+# 总出 <name>_preview_<生效模式>.png 带框原图供人工核对, 裁剪子图为 <name>_<序号>.png
+# 例: just split "data/原神/xinzoruo/2026/09/03"
 split dir *args:
-    cargo run -q --manifest-path /home/aa/repos/ai_ls/vision-lab/Cargo.toml -p ocr-layout --example split-panels -- "{{dir}}" {{args}}
+    cargo run -q --manifest-path /home/aa/repos/ai_ls/vision-lab/Cargo.toml -p ocr_layout --example split-panels -- "{{dir}}" {{args}}
