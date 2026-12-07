@@ -49,6 +49,147 @@ pub fn split_image(img: &RgbImage, opts: &Options) -> Vec<Rect> {
     out
 }
 
+/// 四边白边厚度（像素）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BorderThickness {
+    pub top: u32,
+    pub right: u32,
+    pub bottom: u32,
+    pub left: u32,
+}
+
+impl BorderThickness {
+    pub fn has_any(&self) -> bool {
+        self.top > 0 || self.right > 0 || self.bottom > 0 || self.left > 0
+    }
+}
+
+/// 四条边的「非纯白占比」：`min(r,g,b) < white_level` 的像素占该边的比例。
+/// `white_level=255` 即严格纯白；调低可把近白也算白。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EdgeRatios {
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub left: f32,
+}
+
+pub fn edge_non_white_ratios(img: &RgbImage, white_level: u8) -> EdgeRatios {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    if w == 0 || h == 0 {
+        return EdgeRatios { top: 0.0, right: 0.0, bottom: 0.0, left: 0.0 };
+    }
+    let non_white = |x: usize, y: usize| {
+        img.get_pixel(x as u32, y as u32)
+            .0
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(255)
+            < white_level
+    };
+    let ratio = |n: usize, total: usize| {
+        if total == 0 { 0.0 } else { n as f32 / total as f32 }
+    };
+    EdgeRatios {
+        top: ratio((0..w).filter(|&x| non_white(x, 0)).count(), w),
+        right: ratio((0..h).filter(|&y| non_white(w - 1, y)).count(), h),
+        bottom: ratio((0..w).filter(|&x| non_white(x, h - 1)).count(), w),
+        left: ratio((0..h).filter(|&y| non_white(0, y)).count(), h),
+    }
+}
+
+/// 四条边按 `min(r,g,b)` 值（0..=255）统计的直方图。
+#[derive(Debug, Clone, Copy)]
+pub struct EdgeHistograms {
+    pub top: [u32; 256],
+    pub right: [u32; 256],
+    pub bottom: [u32; 256],
+    pub left: [u32; 256],
+}
+
+/// 统计四条边每个 min 通道值出现的次数。用来看「近白渐变」有多严重：
+/// JPEG/抗锯齿常把非白像素推到 248–250，单看纯白数量会严重低估白边。
+pub fn edge_min_channel_histograms(img: &RgbImage) -> EdgeHistograms {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let mut out = EdgeHistograms {
+        top: [0; 256],
+        right: [0; 256],
+        bottom: [0; 256],
+        left: [0; 256],
+    };
+    if w == 0 || h == 0 {
+        return out;
+    }
+    let v = |x: usize, y: usize| {
+        img.get_pixel(x as u32, y as u32)
+            .0
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(255) as usize
+    };
+    for x in 0..w {
+        out.top[v(x, 0)] += 1;
+        out.bottom[v(x, h - 1)] += 1;
+    }
+    for y in 0..h {
+        out.left[v(0, y)] += 1;
+        out.right[v(w - 1, y)] += 1;
+    }
+    out
+}
+
+/// 检查一张裁切图是否带白边。
+///
+/// 一行/列被视为「白边」的条件：其中 `min(r,g,b) >= threshold` 的像素占比 >= `blank_ratio`。
+/// 容忍少量非白像素（反锯齿/噪点），但整行整列基本空白才算。
+/// 从四边向内连续数这样的行/列，得到每边的白边厚度。
+pub fn white_border(img: &RgbImage, threshold: u8, blank_ratio: f32) -> BorderThickness {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    if w == 0 || h == 0 {
+        return BorderThickness { top: 0, right: 0, bottom: 0, left: 0 };
+    }
+    let is_white = |x: usize, y: usize| {
+        img.get_pixel(x as u32, y as u32)
+            .0
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(255)
+            >= threshold
+    };
+    let row_blank = |y: usize| {
+        (0..w).filter(|&x| is_white(x, y)).count() as f32 / w as f32 >= blank_ratio
+    };
+    let col_blank = |x: usize| {
+        (0..h).filter(|&y| is_white(x, y)).count() as f32 / h as f32 >= blank_ratio
+    };
+
+    let mut top = 0;
+    while top < h && row_blank(top) {
+        top += 1;
+    }
+    let mut bottom = 0;
+    while bottom < h - top && row_blank(h - 1 - bottom) {
+        bottom += 1;
+    }
+    let mut left = 0;
+    while left < w && col_blank(left) {
+        left += 1;
+    }
+    let mut right = 0;
+    while right < w - left && col_blank(w - 1 - right) {
+        right += 1;
+    }
+    BorderThickness {
+        top: top as u32,
+        right: right as u32,
+        bottom: bottom as u32,
+        left: left as u32,
+    }
+}
+
 /// 在原图上画彩色框，产出供人工核对的预览。
 pub fn annotate(img: &RgbImage, rects: &[Rect]) -> RgbImage {
     let mut out = img.clone();
@@ -337,6 +478,37 @@ mod tests {
         block(&mut img, 50, 40, 35, 25);
         let opts = Options { min_area: 10, ..Options::default() };
         assert_eq!(split_image(&img, &opts).len(), 2);
+    }
+
+    #[test]
+    fn white_border_thickness() {
+        let mut img = canvas(50, 50, [255, 255, 255]);
+        block(&mut img, 5, 3, 40, 42);
+        assert_eq!(
+            white_border(&img, 245, 0.99),
+            BorderThickness { top: 3, right: 5, bottom: 5, left: 5 }
+        );
+    }
+
+    #[test]
+    fn tight_image_has_no_white_border() {
+        let mut img = canvas(50, 50, [255, 255, 255]);
+        block(&mut img, 0, 0, 50, 50);
+        assert!(!white_border(&img, 245, 0.99).has_any());
+    }
+
+    #[test]
+    fn edge_ratios_and_histogram() {
+        let mut img = canvas(10, 10, [255, 255, 255]);
+        for x in 0..10 {
+            img.put_pixel(x, 9, Rgb([250, 250, 250]));
+        }
+        let r = edge_non_white_ratios(&img, 255);
+        assert_eq!(r.bottom, 1.0);
+        assert_eq!(r.top, 0.0);
+        let h = edge_min_channel_histograms(&img);
+        assert_eq!(h.bottom[250], 10);
+        assert_eq!(h.top[255], 10);
     }
 
     #[test]
