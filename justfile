@@ -6,9 +6,9 @@ default:
 build:
     cargo build -p cli
 
-# 启动桌面 GUI
-gui *args:
-    cargo run -q -p app -- {{args}}
+# 桌面 GUI 已停用 (gpui 依赖移除, app/src/main.rs 原代码注释保留)
+# gui *args:
+#     cargo run -q -p app -- {{args}}
 
 # 统计目录下音视频总时长: just total-duration <目录> [--files] [--json]
 # 默认递归子目录; 纯音频也能统计 (不像拼接用的探测要求有视频流)
@@ -45,8 +45,9 @@ extract-audio file *args:
     cargo run -q -p tools --bin extract-audio -- "{{file}}" {{args}}
 
 # 把「多张图拼成一张」的上传图精确切成紧致子图，供视频制作使用 (本地 image_tools)
-# 白色长缝递归切分 + 连通域兜底; 非白阈值 245, 白缝最小 4px, 桥接默认 4px
-# 总出 <name>_preview.png 带框原图供人工核对, 裁剪子图为 <name>-<序号>.png (零多余白边)
+# 从画布边缘漫灌背景色 → 补集连通域; 不假设子图对齐, 间距必然连着画布边
+# 容差默认 12 (--bg-tolerance / --bg-color R,G,B 可调); 总出 <name>_preview.png 供人工核对,
+# 裁剪子图为 <name>-<序号>.png (零多余白边)
 # 例: just split "assets/原神/心脏弱真君/09/12"
 split dir *args:
     cargo run -q -p image_tools --bin split -- "{{dir}}" {{args}}
