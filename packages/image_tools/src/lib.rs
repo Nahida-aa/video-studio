@@ -308,6 +308,64 @@ pub fn trim_white_border(img: &RgbImage, threshold: u8, min_run: usize, gap: usi
     r
 }
 
+/// 按「前导行/列的众数跳变」找子图边界并内缩。
+///
+/// 从每条边向内扫 `scan` 行/列，找相邻众数第一次出现 >= `min_jump` 的跌幅，
+/// 以两个众数的中点为阈值，把前导的近白行/列全部裁掉。
+/// 这能处理「第 0、1 列都是近白渐变、第 2 列才是内容」这类整列判据裁不干净的情况。
+pub fn trim_mode_jump(img: &RgbImage, scan: usize, min_jump: u8) -> Rect {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let mut r = Rect { x: 0, y: 0, w: w as u32, h: h as u32 };
+    if w == 0 || h == 0 {
+        return r;
+    }
+    let line_mode = |vertical: bool, index: usize| -> u8 {
+        let mut counts = [0usize; 256];
+        let len = if vertical { h } else { w };
+        for i in 0..len {
+            let (x, y) = if vertical { (index, i) } else { (i, index) };
+            counts[img.get_pixel(x as u32, y as u32).0.iter().copied().min().unwrap_or(255) as usize] += 1;
+        }
+        counts.iter().enumerate().max_by_key(|&(_, &n)| n).map(|(v, _)| v as u8).unwrap_or(255)
+    };
+
+    // 每条边：找到第一个显著跌幅，返回要裁掉的行/列数。
+    let trimmed = |vertical: bool, start: usize, step: isize| -> usize {
+        let limit = scan.min(if vertical { w } else { h });
+        let mut modes = Vec::new();
+        for k in 0..limit {
+            let idx = if step > 0 { start + k } else { start - k };
+            modes.push(line_mode(vertical, idx));
+        }
+        for i in 1..modes.len() {
+            let drop = modes[i - 1] as i32 - modes[i] as i32;
+            if drop >= min_jump as i32 {
+                let boundary = (modes[i - 1] as u16 + modes[i] as u16) / 2;
+                let mut n = 0;
+                for &m in &modes {
+                    if (m as u16) >= boundary {
+                        n += 1;
+                    } else {
+                        break;
+                    }
+                }
+                return n;
+            }
+        }
+        0
+    };
+
+    let left = trimmed(true, 0, 1);
+    let right = trimmed(true, w - 1, -1);
+    let top = trimmed(false, 0, 1);
+    let bottom = trimmed(false, h - 1, -1);
+    r.x += left as u32;
+    r.w = r.w.saturating_sub(left as u32 + right as u32);
+    r.y += top as u32;
+    r.h = r.h.saturating_sub(top as u32 + bottom as u32);
+    r
+}
+
 /// 检查一张裁切图是否带白边。
 ///
 /// 一行/列被视为「白边」的条件：其中 `min(r,g,b) >= threshold` 的像素占比 >= `blank_ratio`。
@@ -705,6 +763,19 @@ mod tests {
         let h = edge_min_channel_histograms(&img);
         assert_eq!(h.bottom[250], 10);
         assert_eq!(h.top[255], 10);
+    }
+
+    #[test]
+    fn trim_mode_jump_cuts_leading_gutter_columns() {
+        let mut img = canvas(40, 10, [255, 255, 255]);
+        for y in 0..10 {
+            img.put_pixel(0, y, Rgb([247, 247, 247]));
+            img.put_pixel(1, y, Rgb([235, 235, 235]));
+            block(&mut img, 2, y, 38, 1);
+        }
+        let r = trim_mode_jump(&img, 8, 20);
+        assert_eq!(r.x, 2);
+        assert_eq!(r.w, 38);
     }
 
     #[test]

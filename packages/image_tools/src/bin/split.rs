@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Parser;
-use image_tools::{Options, Rect, annotate, split_image, trim_white_border};
+use image_tools::{Options, Rect, annotate, split_image, trim_mode_jump};
 
 #[derive(Parser)]
 #[command(name = "split", about = "从拼图中精确抠出每张子图（无多余白边）")]
@@ -32,15 +32,12 @@ struct Args {
     /// 关闭切后近白边缘内缩（默认开启）
     #[arg(long)]
     no_trim_white: bool,
-    /// 近白阈值：最暗通道 >= 此值算近白。默认 245
-    #[arg(long, default_value_t = 245)]
-    trim_white_threshold: u8,
-    /// 一条边必须存在多长的连续非近白段才算子图内容。默认 32px
-    #[arg(long, default_value_t = 32)]
-    trim_min_run: usize,
-    /// 连续段中间允许的近白像素数。默认 3
-    #[arg(long, default_value_t = 3)]
-    trim_gap: usize,
+    /// 从每条边向内扫描多少行/列找众数跳变。默认 8
+    #[arg(long, default_value_t = 8)]
+    trim_scan: usize,
+    /// 相邻众数跌幅达到多少算边界。默认 20
+    #[arg(long, default_value_t = 20)]
+    trim_jump: u8,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -90,12 +87,7 @@ fn main() -> anyhow::Result<()> {
                     let crop = image::RgbImage::from_fn(r.w, r.h, |x, y| {
                         *img.get_pixel(r.x + x, r.y + y)
                     });
-                    let t = trim_white_border(
-                        &crop,
-                        args.trim_white_threshold,
-                        args.trim_min_run,
-                        args.trim_gap,
-                    );
+                    let t = trim_mode_jump(&crop, args.trim_scan, args.trim_jump);
                     Rect {
                         x: r.x + t.x,
                         y: r.y + t.y,
