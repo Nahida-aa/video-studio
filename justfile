@@ -44,9 +44,9 @@ concat dir *args:
 extract-audio file *args:
     cargo run -q -p tools --bin extract-audio -- "{{file}}" {{args}}
 
-# 把多格漫画长图切成紧致子图 (vision-lab 的 ocr-layout, 跨仓库调用)
-# 默认 2D 连通域 (非白 245) + 1px 腐蚀 (0白边贴纸裁切); --content 回退旧 1D 阈值 (195)
-# 总出 <name>_preview_<生效模式>.png 带框原图供人工核对, 裁剪子图为 <name>-<序号>.png
+# 把「多张图拼成一张」的上传图精确切成紧致子图，供视频制作使用 (本地 image_tools)
+# 白色长缝递归切分 + 连通域兜底; 非白阈值 245, 白缝最小 4px, 桥接默认 4px
+# 总出 <name>_preview.png 带框原图供人工核对, 裁剪子图为 <name>-<序号>.png (零多余白边)
 # 例: just split "assets/原神/心脏弱真君/09/12"
 split dir *args:
-    cargo run -q --manifest-path /home/aa/repos/ai_ls/vision-lab/Cargo.toml -p ocr_layout --example split-panels -- "{{dir}}" {{args}}
+    cargo run -q -p image_tools --bin split -- "{{dir}}" {{args}}
