@@ -140,6 +140,92 @@ pub fn edge_min_channel_histograms(img: &RgbImage) -> EdgeHistograms {
     out
 }
 
+/// 把裁切图边缘的「间隙行/列」内缩掉。
+///
+/// 判据不是「近白像素占比」，而是**连续且密集的非近白段**：一条边若存在长度 >= `min_run`
+/// 的连续非近白像素（中间允许 <= `gap` 个近白像素），说明这里是子图内容，停止内缩；
+/// 否则视为多出来的画布间隙，继续往里裁。这样能区分「94% 近白但有一段人物线条」和
+/// 「同样是 94% 近白却全是渐变背景」。
+pub fn trim_white_border(img: &RgbImage, threshold: u8, min_run: usize, gap: usize) -> Rect {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let mut r = Rect { x: 0, y: 0, w: w as u32, h: h as u32 };
+    if w == 0 || h == 0 {
+        return r;
+    }
+    let dense_run = |vals: &mut dyn Iterator<Item = bool>| {
+        let mut best = 0;
+        let mut cur = 0;
+        let mut blanks = 0;
+        for non_white in vals {
+            if non_white {
+                cur += 1;
+                blanks = 0;
+                best = best.max(cur);
+            } else {
+                blanks += 1;
+                if blanks > gap {
+                    cur = 0;
+                }
+            }
+        }
+        best
+    };
+    let near_white = |x: usize, y: usize| {
+        img.get_pixel(x as u32, y as u32)
+            .0
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(255) >= threshold
+    };
+
+    loop {
+        let before = r;
+        while r.h > 1 {
+            let y = r.y as usize;
+            let need = min_run.min(r.w as usize / 2).max(1);
+            let run = dense_run(&mut (r.x as usize..(r.x + r.w) as usize).map(|x| !near_white(x, y)));
+            if run >= need {
+                break;
+            }
+            r.y += 1;
+            r.h -= 1;
+        }
+        while r.h > 1 {
+            let y = (r.y + r.h - 1) as usize;
+            let need = min_run.min(r.w as usize / 2).max(1);
+            let run = dense_run(&mut (r.x as usize..(r.x + r.w) as usize).map(|x| !near_white(x, y)));
+            if run >= need {
+                break;
+            }
+            r.h -= 1;
+        }
+        while r.w > 1 {
+            let x = r.x as usize;
+            let need = min_run.min(r.h as usize / 2).max(1);
+            let run = dense_run(&mut (r.y as usize..(r.y + r.h) as usize).map(|y| !near_white(x, y)));
+            if run >= need {
+                break;
+            }
+            r.x += 1;
+            r.w -= 1;
+        }
+        while r.w > 1 {
+            let x = (r.x + r.w - 1) as usize;
+            let need = min_run.min(r.h as usize / 2).max(1);
+            let run = dense_run(&mut (r.y as usize..(r.y + r.h) as usize).map(|y| !near_white(x, y)));
+            if run >= need {
+                break;
+            }
+            r.w -= 1;
+        }
+        if r == before {
+            break;
+        }
+    }
+    r
+}
+
 /// 检查一张裁切图是否带白边。
 ///
 /// 一行/列被视为「白边」的条件：其中 `min(r,g,b) >= threshold` 的像素占比 >= `blank_ratio`。
@@ -495,6 +581,34 @@ mod tests {
         let mut img = canvas(50, 50, [255, 255, 255]);
         block(&mut img, 0, 0, 50, 50);
         assert!(!white_border(&img, 245, 0.99).has_any());
+    }
+
+    #[test]
+    fn trim_white_border_all_sides() {
+        let mut img = canvas(50, 50, [255, 255, 255]);
+        for yy in 5..45 {
+            for xx in 4..46 {
+                img.put_pixel(xx, yy, Rgb([30, 60, 90]));
+            }
+        }
+        assert_eq!(
+            trim_white_border(&img, 245, 32, 3),
+            Rect { x: 4, y: 5, w: 42, h: 40 }
+        );
+    }
+
+    #[test]
+    fn trim_white_border_needs_content_segment() {
+        let mut img = canvas(40, 10, [255, 255, 255]);
+        for y in 1..10 {
+            block(&mut img, 0, y, 40, 1);
+        }
+        for x in 0..8 {
+            img.put_pixel(x, 0, Rgb([30, 60, 90]));
+        }
+        // 顶行的连续非近白段只有 8px，下面才是 40px 的密集内容。
+        assert_eq!(trim_white_border(&img, 245, 32, 3).y, 1);
+        assert_eq!(trim_white_border(&img, 245, 8, 3).y, 0);
     }
 
     #[test]

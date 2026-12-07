@@ -47,7 +47,7 @@ extract-audio file *args:
 # 把「多张图拼成一张」的上传图精确切成紧致子图，供视频制作使用 (本地 image_tools)
 # 从画布边缘漫灌背景色 → 补集连通域; 不假设子图对齐, 间距必然连着画布边
 # 容差默认 12 (--bg-tolerance / --bg-color R,G,B 可调); 总出 <name>_preview.png 供人工核对,
-# 裁剪子图为 <name>-<序号>.png (零多余白边)
+# 裁剪子图为 <name>-<序号>.png; 切后默认内缩近白间隙 (连续非近白段 <32px 才算间隙, --no-trim-white 可关)
 # 例: just split "assets/原神/心脏弱真君/09/12"
 split dir *args:
     cargo run -q -p image_tools --bin split -- "{{dir}}" {{args}}
