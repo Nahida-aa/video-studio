@@ -165,18 +165,17 @@ fn components(fg: &[bool], w: usize, h: usize, opts: &Options) -> Vec<Rect> {
         while let Some(p) = stack.pop() {
             groups[next_label as usize].push(p);
             let (py, px) = (p / w, p % w);
-            for dy in -1isize..=1 {
-                for dx in -1isize..=1 {
-                    let ny = py as isize + dy;
-                    let nx = px as isize + dx;
-                    if ny < 0 || nx < 0 || ny >= h as isize || nx >= w as isize {
-                        continue;
-                    }
-                    let ni = ny as usize * w + nx as usize;
-                    if fg[ni] && labels[ni] == 0 {
-                        labels[ni] = next_label;
-                        stack.push(ni);
-                    }
+            // 4-邻接：错位的子图可能只在角上斜着碰到，8-邻接会把两张粘成一张。
+            for (dy, dx) in [(0isize, 1isize), (0, -1), (1, 0), (-1, 0)] {
+                let ny = py as isize + dy;
+                let nx = px as isize + dx;
+                if ny < 0 || nx < 0 || ny >= h as isize || nx >= w as isize {
+                    continue;
+                }
+                let ni = ny as usize * w + nx as usize;
+                if fg[ni] && labels[ni] == 0 {
+                    labels[ni] = next_label;
+                    stack.push(ni);
                 }
             }
         }
@@ -283,7 +282,40 @@ mod tests {
         block(&mut img, 8, 70, 42, 44);
         block(&mut img, 65, 68, 48, 46);
         let opts = Options { min_area: 10, ..Options::default() };
-        assert_eq!(split_image(&img, &opts).len(), 4);
+        assert_eq!(
+            split_image(&img, &opts),
+            vec![
+                Rect { x: 66, y: 2, w: 45, h: 40 },
+                Rect { x: 3, y: 4, w: 40, h: 45 },
+                Rect { x: 65, y: 68, w: 48, h: 46 },
+                Rect { x: 8, y: 70, w: 42, h: 44 },
+            ]
+        );
+    }
+
+    #[test]
+    fn staggered_same_row_different_widths() {
+        // 同一行里两张图：偏左/偏右、一宽一窄、上下也错开。
+        let mut img = canvas(160, 100, [255, 255, 255]);
+        block(&mut img, 5, 12, 48, 40);
+        block(&mut img, 82, 25, 66, 55);
+        let opts = Options { min_area: 10, ..Options::default() };
+        assert_eq!(
+            split_image(&img, &opts),
+            vec![
+                Rect { x: 5, y: 12, w: 48, h: 40 },
+                Rect { x: 82, y: 25, w: 66, h: 55 },
+            ]
+        );
+    }
+
+    #[test]
+    fn diagonally_touching_images_stay_separate() {
+        let mut img = canvas(100, 100, [255, 255, 255]);
+        block(&mut img, 0, 0, 50, 50);
+        block(&mut img, 50, 50, 50, 50);
+        let opts = Options { min_area: 10, ..Options::default() };
+        assert_eq!(split_image(&img, &opts).len(), 2);
     }
 
     #[test]
