@@ -99,6 +99,88 @@ pub fn edge_non_white_ratios(img: &RgbImage, white_level: u8) -> EdgeRatios {
     }
 }
 
+/// 一条行/列上 `min(r,g,b)` 值的游程编码 `(值, 连续个数)`。
+pub fn min_channel_rle(img: &RgbImage, vertical: bool, index: usize) -> Vec<(u8, usize)> {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    if (vertical && index >= w) || (!vertical && index >= h) {
+        return Vec::new();
+    }
+    let len = if vertical { h } else { w };
+    let min_at = |i: usize| {
+        let (x, y) = if vertical { (index, i) } else { (i, index) };
+        img.get_pixel(x as u32, y as u32)
+            .0
+            .iter()
+            .copied()
+            .min()
+            .unwrap_or(255)
+    };
+    let mut out = Vec::new();
+    for i in 0..len {
+        let v = min_at(i);
+        if out.last().is_some_and(|(last, _)| *last == v) {
+            out.last_mut().unwrap().1 += 1;
+        } else {
+            out.push((v, 1));
+        }
+    }
+    out
+}
+
+/// 一条行/列的统计：中位数、近白占比、最长连续非近白段及其起点。
+#[derive(Debug, Clone, Copy)]
+pub struct LineStats {
+    pub median: u8,
+    pub near_white_ratio: f32,
+    pub longest_content_run: usize,
+    pub run_start: usize,
+    pub run_count: usize,
+}
+
+pub fn line_stats(img: &RgbImage, vertical: bool, index: usize, threshold: u8) -> LineStats {
+    let rle = min_channel_rle(img, vertical, index);
+    let mut values: Vec<u8> = rle.iter().flat_map(|&(v, n)| std::iter::repeat_n(v, n)).collect();
+    let len = values.len();
+    let near_white = values.iter().filter(|&&v| v >= threshold).count();
+    values.sort_unstable();
+    let median = values.get(len / 2).copied().unwrap_or(255);
+
+    let mut best = 0usize;
+    let mut best_start = 0usize;
+    let mut cur = 0usize;
+    let mut cur_start = 0usize;
+    let mut blanks = 0usize;
+    let mut run_count = 0usize;
+    let mut offset = 0usize;
+    for (v, n) in rle {
+        if v < threshold {
+            if cur == 0 {
+                cur_start = offset;
+            }
+            cur += n;
+            blanks = 0;
+            run_count += 1;
+            if cur > best {
+                best = cur;
+                best_start = cur_start;
+            }
+        } else {
+            blanks += n;
+            if blanks > 3 {
+                cur = 0;
+            }
+        }
+        offset += n;
+    }
+    LineStats {
+        median,
+        near_white_ratio: if len == 0 { 0.0 } else { near_white as f32 / len as f32 },
+        longest_content_run: best,
+        run_start: best_start,
+        run_count,
+    }
+}
+
 /// 四条边按 `min(r,g,b)` 值（0..=255）统计的直方图。
 #[derive(Debug, Clone, Copy)]
 pub struct EdgeHistograms {
@@ -623,6 +705,22 @@ mod tests {
         let h = edge_min_channel_histograms(&img);
         assert_eq!(h.bottom[250], 10);
         assert_eq!(h.top[255], 10);
+    }
+
+    #[test]
+    fn rle_and_line_stats() {
+        let mut img = canvas(10, 3, [255, 255, 255]);
+        for y in 0..3 {
+            img.put_pixel(0, y, Rgb([247, 247, 247]));
+            img.put_pixel(1, y, Rgb([100, 100, 100]));
+        }
+        assert_eq!(min_channel_rle(&img, true, 0), vec![(247, 3)]);
+        let s = line_stats(&img, true, 0, 245);
+        assert_eq!(s.median, 247);
+        assert_eq!(s.near_white_ratio, 1.0);
+        assert_eq!(s.longest_content_run, 0);
+        let s = line_stats(&img, true, 1, 245);
+        assert_eq!(s.longest_content_run, 3);
     }
 
     #[test]
