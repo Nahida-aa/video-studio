@@ -20,24 +20,15 @@ struct Args {
     /// 输出目录，默认 <输入所在目录>/out/
     #[arg(short, long)]
     out: Option<PathBuf>,
-    /// 白判定阈值：每像素最暗通道 >= 此值算白。默认 245
-    #[arg(long, default_value_t = 245)]
-    threshold: u8,
-    /// 白缝最小厚度（像素）。默认 4
-    #[arg(long, default_value_t = 4)]
-    min_gap: u32,
-    /// 行/列白像素占比达到多少算白缝。默认 0.98
-    #[arg(long, default_value_t = 0.98)]
-    gutter_ratio: f32,
+    /// 背景色容差：每通道与背景色最大差值 <= 此值算背景。默认 12
+    #[arg(long, default_value_t = 12)]
+    bg_tolerance: u8,
+    /// 手动指定背景色 R,G,B（不指定则从画布四边采样）
+    #[arg(long)]
+    bg_color: Option<String>,
     /// 子图最小面积（像素），默认源图面积 1/200
     #[arg(long)]
     min_area: Option<u32>,
-    /// 连通域兜底的膨胀桥接像素数。默认 4
-    #[arg(long, default_value_t = 4)]
-    bridge: u32,
-    /// 关闭连通域兜底（只靠白缝切分）
-    #[arg(long)]
-    no_cc: bool,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -67,27 +58,26 @@ fn main() -> anyhow::Result<()> {
         let img = image::open(src)
             .with_context(|| format!("读取图片失败: {}", src.display()))?
             .to_rgb8();
+        let bg_color = match &args.bg_color {
+            Some(s) => Some(parse_color(s)?),
+            None => None,
+        };
         let opts = Options {
-            threshold: args.threshold,
-            min_gap: args.min_gap,
-            gutter_ratio: args.gutter_ratio,
+            bg_tolerance: args.bg_tolerance,
+            bg_color,
             min_area: args
                 .min_area
                 .unwrap_or((img.width() * img.height()) / 200),
-            bridge: args.bridge,
-            cc_fallback: !args.no_cc,
         };
 
         let rects = split_image(&img, &opts);
         eprintln!(
-            "[split] {} {}x{} → {} 子图 (thr={} gap={} bridge={})",
+            "[split] {} {}x{} → {} 子图 (tol={})",
             src.display(),
             img.width(),
             img.height(),
             rects.len(),
-            opts.threshold,
-            opts.min_gap,
-            opts.bridge
+            opts.bg_tolerance
         );
 
         let preview = out_dir.join(format!("{name}_preview.png"));
@@ -109,6 +99,20 @@ fn main() -> anyhow::Result<()> {
     }
     eprintln!("[done] 共 {total} 张子图 → {}", out_dir.display());
     Ok(())
+}
+
+fn parse_color(s: &str) -> anyhow::Result<[u8; 3]> {
+    let parts: Vec<_> = s.split(',').map(str::trim).collect();
+    if parts.len() != 3 {
+        bail!("--bg-color 需要形如 R,G,B (如 255,255,255)");
+    }
+    let mut out = [0u8; 3];
+    for (i, p) in parts.iter().enumerate() {
+        out[i] = p
+            .parse()
+            .with_context(|| format!("--bg-color 颜色分量非法: {p}"))?;
+    }
+    Ok(out)
 }
 
 fn collect_images(input: &Path) -> anyhow::Result<Vec<PathBuf>> {
