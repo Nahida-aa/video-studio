@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Parser;
-use image_tools::{Options, Rect, annotate, split_image, trim_mode_jump};
+use image_tools::{Options, Rect, annotate, split_image, trim_edge_jump};
 
 #[derive(Parser)]
 #[command(name = "split", about = "从拼图中精确抠出每张子图（无多余白边）")]
@@ -87,7 +87,7 @@ fn main() -> anyhow::Result<()> {
                     let crop = image::RgbImage::from_fn(r.w, r.h, |x, y| {
                         *img.get_pixel(r.x + x, r.y + y)
                     });
-                    let t = trim_mode_jump(&crop, args.trim_scan, args.trim_jump);
+                    let t = trim_edge_jump(&crop, args.trim_scan, args.trim_jump);
                     Rect {
                         x: r.x + t.x,
                         y: r.y + t.y,
