@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Parser;
-use image_tools::{Options, Rect, annotate, split_image, trim_edge_jump, trim_nearwhite_gap, trim_transition};
+use image_tools::{Options, Rect, annotate, split_image, trim_content_mode};
 
 #[derive(Parser)]
 #[command(name = "split", about = "从拼图中精确抠出每张子图（无多余白边）")]
@@ -29,30 +29,24 @@ struct Args {
     /// 子图最小面积（像素），默认源图面积 1/200
     #[arg(long)]
     min_area: Option<u32>,
-    /// 关闭切后近白边缘内缩（默认开启）
+    /// 关闭切后边缘内缩（默认开启）
     #[arg(long)]
     no_trim_white: bool,
-    /// 从每条边向内扫描多少行/列找众数跳变。默认 8
+    /// 非白像素众数档达到多少算外溢/间隙。默认 220
+    #[arg(long, default_value_t = 220)]
+    band_max: u8,
+    /// 非白像素占比低于多少算间隙线。默认 0.05
+    #[arg(long, default_value_t = 0.05)]
+    content_mass: f32,
+    /// 近白像素占比达到多少才可能是外溢。默认 0.3
+    #[arg(long, default_value_t = 0.3)]
+    near_mass: f32,
+    /// 亮度分档宽度。默认 16
+    #[arg(long, default_value_t = 16)]
+    bucket: u8,
+    /// 每条边最多裁多少行/列，防止吃进浅色内容。默认 8
     #[arg(long, default_value_t = 8)]
-    trim_scan: usize,
-    /// 相邻中位数跌幅达到多少算边界。默认 20
-    #[arg(long, default_value_t = 20)]
-    trim_jump: u8,
-    /// 过渡行/列的内容亮度落差达到多少算外溢。默认 30
-    #[arg(long, default_value_t = 30)]
-    trim_drop: u8,
-    /// 关闭过渡行/列裁剪
-    #[arg(long)]
-    no_transition: bool,
-    /// 近白质量达到多少算间隙行/列。默认 0.8
-    #[arg(long, default_value_t = 0.8)]
-    gap_mass: f32,
-    /// 间隙行的非近白连续段占线长比例上限。默认 0.1
-    #[arg(long, default_value_t = 0.1)]
-    gap_run_ratio: f32,
-    /// 关闭近白间隙裁剪
-    #[arg(long)]
-    no_gap_trim: bool,
+    max_trim: usize,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -102,38 +96,24 @@ fn main() -> anyhow::Result<()> {
                     let crop = image::RgbImage::from_fn(r.w, r.h, |x, y| {
                         *img.get_pixel(r.x + x, r.y + y)
                     });
-                    let make_sub = |src: &image::RgbImage, q: Rect| {
-                        image::RgbImage::from_fn(q.w, q.h, |x, y| {
-                            *src.get_pixel(q.x + x, q.y + y)
-                        })
-                    };
-                    let mut local = trim_edge_jump(&crop, args.trim_scan, args.trim_jump);
-                    if !args.no_transition {
-                        let sub = make_sub(&crop, local);
-                        let b = trim_transition(&sub, 245, args.trim_drop);
-                        local = Rect {
-                            x: local.x + b.x,
-                            y: local.y + b.y,
-                            w: b.w,
-                            h: b.h,
-                        };
-                    }
-                    if !args.no_gap_trim {
-                        let sub = make_sub(&crop, local);
-                        let c = trim_nearwhite_gap(
-                            &sub,
+                    let t = if args.no_trim_white {
+                        Rect { x: 0, y: 0, w: r.w, h: r.h }
+                    } else {
+                        let crop = image::RgbImage::from_fn(r.w, r.h, |x, y| {
+                            *img.get_pixel(r.x + x, r.y + y)
+                        });
+                        trim_content_mode(
+                            &crop,
                             245,
-                            args.gap_mass,
-                            args.gap_run_ratio,
-                            3,
-                        );
-                        local = Rect {
-                            x: local.x + c.x,
-                            y: local.y + c.y,
-                            w: c.w,
-                            h: c.h,
-                        };
-                    }
+                            args.content_mass,
+                            args.near_mass,
+                            args.band_max,
+                            args.bucket,
+                            0.1,
+                            args.max_trim,
+                        )
+                    };
+                    let local = t;
                     Rect {
                         x: r.x + local.x,
                         y: r.y + local.y,

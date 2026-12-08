@@ -526,6 +526,111 @@ pub fn trim_nearwhite_gap(
     r
 }
 
+/// 按「非白像素的亮度分档众数」逐线分类并内缩。
+///
+/// 精确像素值的众数会被纯白带偏；先把非白像素(min < threshold)按 `bucket` 分档，
+/// 取像素最多的档作为这条线的代表档：
+/// - 档起点 >= `band_max`（默认 220）**且**近白像素(min >= threshold)占比 >= `near_mass`：
+///   是画布白的外溢/间隙；
+/// - 档起点 <  `band_max`，或近白像素不多（面板本身是浅蓝）：是真正的子图内容。
+///
+/// 非白像素占比不足 `min_mass` 的线也算间隙。从每条边向内遇到第一条内容线即停。
+pub fn trim_content_mode(
+    img: &RgbImage,
+    threshold: u8,
+    min_mass: f32,
+    near_mass: f32,
+    band_max: u8,
+    bucket: u8,
+    min_dark_run: f32,
+    max_trim: usize,
+) -> Rect {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let mut r = Rect { x: 0, y: 0, w: w as u32, h: h as u32 };
+    if w < 3 || h < 3 || bucket == 0 {
+        return r;
+    }
+    let is_content = |r: Rect, vertical: bool, index: usize| -> bool {
+        let len = if vertical { r.h } else { r.w } as usize;
+        let mut counts = vec![0usize; 256 / bucket as usize + 1];
+        let mut n = 0usize;
+        let mut dark_run = 0usize;
+        let mut best_dark = 0usize;
+        let mut dark_blanks = 0usize;
+        for i in 0..len {
+            let (x, y) = if vertical {
+                (index, r.y as usize + i)
+            } else {
+                (r.x as usize + i, index)
+            };
+            let v = img
+                .get_pixel(x as u32, y as u32)
+                .0
+                .iter()
+                .copied()
+                .min()
+                .unwrap_or(255);
+            if v < band_max {
+                dark_run += 1;
+                dark_blanks = 0;
+                best_dark = best_dark.max(dark_run);
+            } else {
+                dark_blanks += 1;
+                if dark_blanks > 3 {
+                    dark_run = 0;
+                }
+            }
+            if v >= threshold {
+                n += 1;
+            } else {
+                counts[v as usize / bucket as usize] += 1;
+            }
+        }
+        // 有长而密集的深色内容段（人物/描边），一定是子图内容，不受近白外溢影响。
+        if best_dark as f32 / (len as f32) >= min_dark_run {
+            return true;
+        }
+        // n 现在是近白像素数；非白像素数 = len - n。
+        if (len - n) as f32 / (len as f32) < min_mass {
+            return false;
+        }
+        let mode = counts
+            .iter()
+            .enumerate()
+            .max_by_key(|&(_, &c)| c)
+            .map(|(i, _)| (i * bucket as usize) as u8)
+            .unwrap_or(255);
+        mode < band_max || n as f32 / (len as f32) < near_mass
+    };
+
+    let (mut cut_t, mut cut_b, mut cut_l, mut cut_r) = (0usize, 0usize, 0usize, 0usize);
+    while cut_t < max_trim || cut_b < max_trim || cut_l < max_trim || cut_r < max_trim {
+        let before = r;
+        if cut_t < max_trim && r.h > 2 && !is_content(r, false, r.y as usize) {
+            r.y += 1;
+            r.h -= 1;
+            cut_t += 1;
+        }
+        if cut_b < max_trim && r.h > 2 && !is_content(r, false, (r.y + r.h - 1) as usize) {
+            r.h -= 1;
+            cut_b += 1;
+        }
+        if cut_l < max_trim && r.w > 2 && !is_content(r, true, r.x as usize) {
+            r.x += 1;
+            r.w -= 1;
+            cut_l += 1;
+        }
+        if cut_r < max_trim && r.w > 2 && !is_content(r, true, (r.x + r.w - 1) as usize) {
+            r.w -= 1;
+            cut_r += 1;
+        }
+        if r == before {
+            break;
+        }
+    }
+    r
+}
+
 /// 检查一张裁切图是否带白边。
 ///
 /// 一行/列被视为「白边」的条件：其中 `min(r,g,b) >= threshold` 的像素占比 >= `blank_ratio`。
@@ -936,6 +1041,29 @@ mod tests {
         let r = trim_edge_jump(&img, 8, 20);
         assert_eq!(r.x, 2);
         assert_eq!(r.w, 38);
+    }
+
+    #[test]
+    fn trim_content_mode_cuts_bleed_row() {
+        let mut img = canvas(40, 5, [255, 255, 255]);
+        for x in 0..20 {
+            img.put_pixel(x, 0, Rgb([235, 250, 255])); // 外溢：近白档 224
+        }
+        block(&mut img, 0, 1, 40, 4);
+        let r = trim_content_mode(&img, 245, 0.05, 0.3, 220, 16, 0.1, 8);
+        assert_eq!(r.y, 1);
+    }
+
+    #[test]
+    fn trim_content_mode_keeps_light_blue_panel() {
+        let mut img = canvas(40, 5, [255, 255, 255]);
+        for y in 0..5 {
+            for x in 0..40 {
+                img.put_pixel(x, y, Rgb([235, 250, 255])); // 整幅浅蓝，近白质量 0
+            }
+        }
+        let r = trim_content_mode(&img, 245, 0.05, 0.3, 220, 16, 0.1, 8);
+        assert_eq!(r, Rect { x: 0, y: 0, w: 40, h: 5 });
     }
 
     #[test]
