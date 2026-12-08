@@ -368,6 +368,88 @@ pub fn trim_edge_jump(img: &RgbImage, scan: usize, min_jump: u8) -> Rect {
     r
 }
 
+/// 裁掉「白缝外溢的过渡行/列」。
+///
+/// 判据：边缘线上的内容像素（min < threshold）中位数，比紧邻的内侧线亮 `min_drop`
+/// 以上，说明这一行是画布白到子图内容的插值过渡，而不是子图自己的内容。
+/// 气泡白底上下都是白、没有这种亮度落差，不会被误裁。
+pub fn trim_transition(img: &RgbImage, threshold: u8, min_drop: u8) -> Rect {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let mut r = Rect { x: 0, y: 0, w: w as u32, h: h as u32 };
+    if w < 3 || h < 3 {
+        return r;
+    }
+    let median = |r: Rect, vertical: bool, index: usize| -> Option<u8> {
+        let len = if vertical { r.h } else { r.w } as usize;
+        let mut values: Vec<u8> = (0..len)
+            .filter_map(|i| {
+                let (x, y) = if vertical {
+                    (index, r.y as usize + i)
+                } else {
+                    (r.x as usize + i, index)
+                };
+                let v = img
+                    .get_pixel(x as u32, y as u32)
+                    .0
+                    .iter()
+                    .copied()
+                    .min()
+                    .unwrap_or(255);
+                (v < threshold).then_some(v)
+            })
+            .collect();
+        if values.is_empty() || values.len() < len / 20 {
+            return None;
+        }
+        values.sort_unstable();
+        Some(values[values.len() / 2])
+    };
+
+    loop {
+        let before = r;
+        if let (Some(edge), Some(inner)) =
+            (median(r, false, r.y as usize), median(r, false, r.y as usize + 1))
+        {
+            if edge as i32 - inner as i32 >= min_drop as i32 && r.h > 2 {
+                r.y += 1;
+                r.h -= 1;
+            }
+        }
+        if r.h > 2 {
+            let y_edge = (r.y + r.h - 1) as usize;
+            if let (Some(edge), Some(inner)) =
+                (median(r, false, y_edge), median(r, false, y_edge - 1))
+            {
+                if edge as i32 - inner as i32 >= min_drop as i32 {
+                    r.h -= 1;
+                }
+            }
+        }
+        if let (Some(edge), Some(inner)) =
+            (median(r, true, r.x as usize), median(r, true, r.x as usize + 1))
+        {
+            if edge as i32 - inner as i32 >= min_drop as i32 && r.w > 2 {
+                r.x += 1;
+                r.w -= 1;
+            }
+        }
+        if r.w > 2 {
+            let x_edge = (r.x + r.w - 1) as usize;
+            if let (Some(edge), Some(inner)) =
+                (median(r, true, x_edge), median(r, true, x_edge - 1))
+            {
+                if edge as i32 - inner as i32 >= min_drop as i32 {
+                    r.w -= 1;
+                }
+            }
+        }
+        if r == before {
+            break;
+        }
+    }
+    r
+}
+
 /// 检查一张裁切图是否带白边。
 ///
 /// 一行/列被视为「白边」的条件：其中 `min(r,g,b) >= threshold` 的像素占比 >= `blank_ratio`。
@@ -778,6 +860,27 @@ mod tests {
         let r = trim_edge_jump(&img, 8, 20);
         assert_eq!(r.x, 2);
         assert_eq!(r.w, 38);
+    }
+
+    #[test]
+    fn trim_transition_row() {
+        let mut img = canvas(40, 5, [255, 255, 255]);
+        for x in 0..30 {
+            img.put_pixel(x, 0, Rgb([235, 250, 255])); // 过渡行 min=235
+        }
+        for y in 1..5 {
+            block(&mut img, 0, y, 40, 1); // 内容 min=30
+        }
+        let r = trim_transition(&img, 245, 30);
+        assert_eq!(r.y, 1);
+        assert_eq!(r.h, 4);
+    }
+
+    #[test]
+    fn trim_transition_keeps_uniform_content() {
+        let img = canvas(40, 5, [255, 255, 255]);
+        let r = trim_transition(&img, 245, 30);
+        assert_eq!(r, Rect { x: 0, y: 0, w: 40, h: 5 });
     }
 
     #[test]

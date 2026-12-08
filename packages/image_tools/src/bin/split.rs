@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Parser;
-use image_tools::{Options, Rect, annotate, split_image, trim_edge_jump};
+use image_tools::{Options, Rect, annotate, split_image, trim_edge_jump, trim_transition};
 
 #[derive(Parser)]
 #[command(name = "split", about = "从拼图中精确抠出每张子图（无多余白边）")]
@@ -35,9 +35,15 @@ struct Args {
     /// 从每条边向内扫描多少行/列找众数跳变。默认 8
     #[arg(long, default_value_t = 8)]
     trim_scan: usize,
-    /// 相邻众数跌幅达到多少算边界。默认 20
+    /// 相邻中位数跌幅达到多少算边界。默认 20
     #[arg(long, default_value_t = 20)]
     trim_jump: u8,
+    /// 过渡行/列的内容亮度落差达到多少算外溢。默认 30
+    #[arg(long, default_value_t = 30)]
+    trim_drop: u8,
+    /// 关闭过渡行/列裁剪
+    #[arg(long)]
+    no_transition: bool,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -87,7 +93,20 @@ fn main() -> anyhow::Result<()> {
                     let crop = image::RgbImage::from_fn(r.w, r.h, |x, y| {
                         *img.get_pixel(r.x + x, r.y + y)
                     });
-                    let t = trim_edge_jump(&crop, args.trim_scan, args.trim_jump);
+                    let a = trim_edge_jump(&crop, args.trim_scan, args.trim_jump);
+                    let mut t = a;
+                    if !args.no_transition {
+                        let sub = image::RgbImage::from_fn(a.w, a.h, |x, y| {
+                            *crop.get_pixel(a.x + x, a.y + y)
+                        });
+                        let b = trim_transition(&sub, 245, args.trim_drop);
+                        t = Rect {
+                            x: a.x + b.x,
+                            y: a.y + b.y,
+                            w: b.w,
+                            h: b.h,
+                        };
+                    }
                     Rect {
                         x: r.x + t.x,
                         y: r.y + t.y,

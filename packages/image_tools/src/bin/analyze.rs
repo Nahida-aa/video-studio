@@ -45,6 +45,12 @@ struct Args {
     /// 打印相邻行/列的众数与中位数跳变
     #[arg(long)]
     jump: bool,
+    /// 按分布自动把行/列分组（打印类别归属）
+    #[arg(long)]
+    cluster: bool,
+    /// 分组距离阈值：归一化直方图 L1/2，默认 0.15
+    #[arg(long, default_value_t = 0.15)]
+    cluster_threshold: f32,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -65,6 +71,9 @@ fn main() -> anyhow::Result<()> {
     if args.jump {
         print_jumps(&img, true, &cols, &args);
     }
+    if args.cluster {
+        print_clusters(&img, true, &cols, &args);
+    }
 
     if let Some(spec) = &args.rows {
         let rows = parse_spec(spec)?;
@@ -74,6 +83,9 @@ fn main() -> anyhow::Result<()> {
         }
         if args.jump {
             print_jumps(&img, false, &rows, &args);
+        }
+        if args.cluster {
+            print_clusters(&img, false, &rows, &args);
         }
     }
     Ok(())
@@ -205,6 +217,48 @@ fn print_jumps(img: &image::RgbImage, vertical: bool, indices: &[usize], args: &
             pair[0], pair[1], am, bm, an, bn, bm as i32 - am as i32,
             amed, bmed, bmed as i32 - amed as i32
         );
+    }
+}
+
+fn hist_line(img: &image::RgbImage, vertical: bool, index: usize, bucket: u8) -> Vec<f32> {
+    let mut buckets = vec![0usize; 256 / bucket as usize + 1];
+    for (v, n) in min_channel_rle(img, vertical, index) {
+        buckets[v as usize / bucket as usize] += n;
+    }
+    let total: usize = buckets.iter().sum();
+    if total == 0 {
+        return buckets.into_iter().map(|_| 0.0).collect();
+    }
+    buckets.into_iter().map(|n| n as f32 / total as f32).collect()
+}
+
+fn hist_distance(a: &[f32], b: &[f32]) -> f32 {
+    a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f32>() / 2.0
+}
+
+fn print_clusters(img: &image::RgbImage, vertical: bool, indices: &[usize], args: &Args) {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut centroids: Vec<Vec<f32>> = Vec::new();
+    for &i in indices {
+        let h = hist_line(img, vertical, i, args.bucket);
+        match centroids.last_mut() {
+            Some(c) if hist_distance(c, &h) <= args.cluster_threshold => {
+                for (a, b) in c.iter_mut().zip(&h) {
+                    *a = (*a + b) / 2.0;
+                }
+                groups.last_mut().unwrap().push(i);
+            }
+            _ => {
+                groups.push(vec![i]);
+                centroids.push(h);
+            }
+        }
+    }
+    let axis = if vertical { "col" } else { "row" };
+    println!("--- 分布分组 (阈值 {:.2}, 桶宽 {}) ---", args.cluster_threshold, args.bucket);
+    for (k, g) in groups.iter().enumerate() {
+        let members: Vec<String> = g.iter().map(|&i| format!("{axis}{i}")).collect();
+        println!("  类{k}: {}", members.join(", "));
     }
 }
 
