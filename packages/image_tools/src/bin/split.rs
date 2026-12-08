@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Parser;
-use image_tools::{Options, Rect, annotate, split_image, trim_edge_jump, trim_transition};
+use image_tools::{Options, Rect, annotate, split_image, trim_edge_jump, trim_nearwhite_gap, trim_transition};
 
 #[derive(Parser)]
 #[command(name = "split", about = "从拼图中精确抠出每张子图（无多余白边）")]
@@ -44,6 +44,15 @@ struct Args {
     /// 关闭过渡行/列裁剪
     #[arg(long)]
     no_transition: bool,
+    /// 近白质量达到多少算间隙行/列。默认 0.8
+    #[arg(long, default_value_t = 0.8)]
+    gap_mass: f32,
+    /// 间隙行的非近白连续段占线长比例上限。默认 0.1
+    #[arg(long, default_value_t = 0.1)]
+    gap_run_ratio: f32,
+    /// 关闭近白间隙裁剪
+    #[arg(long)]
+    no_gap_trim: bool,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -93,25 +102,43 @@ fn main() -> anyhow::Result<()> {
                     let crop = image::RgbImage::from_fn(r.w, r.h, |x, y| {
                         *img.get_pixel(r.x + x, r.y + y)
                     });
-                    let a = trim_edge_jump(&crop, args.trim_scan, args.trim_jump);
-                    let mut t = a;
+                    let make_sub = |src: &image::RgbImage, q: Rect| {
+                        image::RgbImage::from_fn(q.w, q.h, |x, y| {
+                            *src.get_pixel(q.x + x, q.y + y)
+                        })
+                    };
+                    let mut local = trim_edge_jump(&crop, args.trim_scan, args.trim_jump);
                     if !args.no_transition {
-                        let sub = image::RgbImage::from_fn(a.w, a.h, |x, y| {
-                            *crop.get_pixel(a.x + x, a.y + y)
-                        });
+                        let sub = make_sub(&crop, local);
                         let b = trim_transition(&sub, 245, args.trim_drop);
-                        t = Rect {
-                            x: a.x + b.x,
-                            y: a.y + b.y,
+                        local = Rect {
+                            x: local.x + b.x,
+                            y: local.y + b.y,
                             w: b.w,
                             h: b.h,
                         };
                     }
+                    if !args.no_gap_trim {
+                        let sub = make_sub(&crop, local);
+                        let c = trim_nearwhite_gap(
+                            &sub,
+                            245,
+                            args.gap_mass,
+                            args.gap_run_ratio,
+                            3,
+                        );
+                        local = Rect {
+                            x: local.x + c.x,
+                            y: local.y + c.y,
+                            w: c.w,
+                            h: c.h,
+                        };
+                    }
                     Rect {
-                        x: r.x + t.x,
-                        y: r.y + t.y,
-                        w: t.w,
-                        h: t.h,
+                        x: r.x + local.x,
+                        y: r.y + local.y,
+                        w: local.w,
+                        h: local.h,
                     }
                 })
                 .collect();

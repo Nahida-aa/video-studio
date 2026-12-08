@@ -450,6 +450,82 @@ pub fn trim_transition(img: &RgbImage, threshold: u8, min_drop: u8) -> Rect {
     r
 }
 
+/// 裁掉近白质量高、且没有长内容段的边缘行/列（白缝外溢残留）。
+///
+/// 这是间隙的直接判据：近白像素占该线 >= `mass`，同时最长连续非近白段
+/// （允许 `gap` 个近白像素断开）小于线长的 `max_run_ratio`。
+pub fn trim_nearwhite_gap(
+    img: &RgbImage,
+    threshold: u8,
+    mass: f32,
+    max_run_ratio: f32,
+    gap: usize,
+) -> Rect {
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let mut r = Rect { x: 0, y: 0, w: w as u32, h: h as u32 };
+    if w < 3 || h < 3 {
+        return r;
+    }
+    let is_gap = |r: Rect, vertical: bool, index: usize| -> bool {
+        let len = if vertical { r.h } else { r.w } as usize;
+        let v = |i: usize| {
+            let (x, y) = if vertical {
+                (index, r.y as usize + i)
+            } else {
+                (r.x as usize + i, index)
+            };
+            img.get_pixel(x as u32, y as u32)
+                .0
+                .iter()
+                .copied()
+                .min()
+                .unwrap_or(255)
+        };
+        let near = (0..len).filter(|&i| v(i) >= threshold).count();
+        if near as f32 / (len as f32) < mass {
+            return false;
+        }
+        let mut best = 0usize;
+        let mut cur = 0usize;
+        let mut blanks = 0usize;
+        for i in 0..len {
+            if v(i) < threshold {
+                cur += 1;
+                blanks = 0;
+                best = best.max(cur);
+            } else {
+                blanks += 1;
+                if blanks > gap {
+                    cur = 0;
+                }
+            }
+        }
+        (best as f32 / len as f32) < max_run_ratio
+    };
+
+    loop {
+        let before = r;
+        if r.h > 2 && is_gap(r, false, r.y as usize) {
+            r.y += 1;
+            r.h -= 1;
+        }
+        if r.h > 2 && is_gap(r, false, (r.y + r.h - 1) as usize) {
+            r.h -= 1;
+        }
+        if r.w > 2 && is_gap(r, true, r.x as usize) {
+            r.x += 1;
+            r.w -= 1;
+        }
+        if r.w > 2 && is_gap(r, true, (r.x + r.w - 1) as usize) {
+            r.w -= 1;
+        }
+        if r == before {
+            break;
+        }
+    }
+    r
+}
+
 /// 检查一张裁切图是否带白边。
 ///
 /// 一行/列被视为「白边」的条件：其中 `min(r,g,b) >= threshold` 的像素占比 >= `blank_ratio`。
@@ -860,6 +936,32 @@ mod tests {
         let r = trim_edge_jump(&img, 8, 20);
         assert_eq!(r.x, 2);
         assert_eq!(r.w, 38);
+    }
+
+    #[test]
+    fn trim_nearwhite_gap_rows() {
+        let mut img = canvas(40, 10, [255, 255, 255]);
+        block(&mut img, 0, 0, 40, 7);
+        for y in 7..10 {
+            for x in 0..40 {
+                img.put_pixel(x, y, Rgb([249, 249, 249]));
+            }
+        }
+        assert_eq!(
+            trim_nearwhite_gap(&img, 245, 0.8, 0.1, 3),
+            Rect { x: 0, y: 0, w: 40, h: 7 }
+        );
+    }
+
+    #[test]
+    fn trim_nearwhite_gap_keeps_bubble_row() {
+        let mut img = canvas(40, 10, [255, 255, 255]);
+        for x in 0..20 {
+            img.put_pixel(x, 0, Rgb([249, 249, 249]));
+        }
+        block(&mut img, 20, 0, 20, 1); // 另一半是内容，模拟气泡白底 + 深色描边
+        block(&mut img, 0, 1, 40, 9);
+        assert_eq!(trim_nearwhite_gap(&img, 245, 0.8, 0.1, 3).y, 0);
     }
 
     #[test]
