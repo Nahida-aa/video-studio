@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { Formula } from "../../../components/math/Formula";
-import { MathAxes, PlotRegion } from "../../../components/math/MathAxes";
+import { MathAxes, mapX, mapY, PlotRegion } from "../../../components/math/MathAxes";
 import { MathCurve } from "../../../components/math/MathCurve";
 import { MATH_PALETTE, MathGrid } from "../../../components/math/MathGrid";
 
@@ -101,6 +101,37 @@ export const ModernAndEScene: React.FC = () => {
           progress={curveProgress}
           glow="rgba(56, 189, 248, 0.35)"
         />
+
+        {/* 曲线标注：突出「同一条信息，两种刻度」 */}
+        <g opacity={curveProgress}>
+          <text
+            x={mapX(LEFT_PLOT, 1.05)}
+            y={mapY(LEFT_PLOT, 62)}
+            fill={MATH_PALETTE.coral}
+            fontSize={34}
+            fontFamily="DejaVu Serif, Georgia, serif"
+            style={{ fontStyle: "italic" }}
+          >
+            y = 2
+            <tspan baselineShift="super" fontSize={23}>
+              x
+            </tspan>
+          </text>
+          <text
+            x={mapX(RIGHT_PLOT, 3.6)}
+            y={mapY(RIGHT_PLOT, 6.6)}
+            fill={MATH_PALETTE.cyan}
+            fontSize={34}
+            fontFamily="DejaVu Serif, Georgia, serif"
+            style={{ fontStyle: "italic" }}
+          >
+            log
+            <tspan baselineShift="sub" fontSize={23}>
+              2
+            </tspan>
+            <tspan> y = x</tspan>
+          </text>
+        </g>
       </svg>
 
       <AbsoluteFill

@@ -22,8 +22,8 @@ export const RulesScene: React.FC = () => {
         style={{
           justifyContent: "center",
           alignItems: "center",
-          gap: 32,
-          paddingBottom: 120,
+          gap: 30,
+          paddingBottom: 210,
         }}
       >
         <div style={{ opacity: r1, transform: `translateY(${(1 - r1) * 16}px)` }}>

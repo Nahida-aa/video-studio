@@ -147,7 +147,7 @@ export const FlipCurveScene: React.FC = () => {
           flexDirection: "column",
           gap: 18,
           opacity: calloutOpacity,
-          background: "rgba(15, 23, 42, 0.72)",
+          background: "rgba(11, 15, 25, 0.94)",
           border: "1px solid rgba(56, 189, 248, 0.3)",
           borderRadius: 16,
           padding: "22px 32px",
