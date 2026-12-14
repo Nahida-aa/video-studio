@@ -44,3 +44,21 @@ concat dir *args:
 extract-audio file *args:
     cargo run -q -p tools --bin extract-audio -- "{{file}}" {{args}}
 
+# ---- 程序化视频渲染（packages/studio，Remotion + KaTeX）----
+# 启动 Remotion 可视化预览（浏览器逐帧调试）
+studio-dev:
+    cd packages/studio && bun run dev
+
+# 渲染单帧截图做排版抽检（输出路径相对仓库根）: just studio-still LogarithmIntro 1050 tmp/studio_check/s4.png
+studio-still comp="LogarithmIntro" frame="110" out="tmp/studio_check/still.png":
+    cd packages/studio && bunx remotion still src/index.ts {{comp}} "{{justfile_directory()}}/{{out}}" --frame={{frame}} --browser-executable=/usr/bin/chromium
+
+# 导出视频（输出路径相对仓库根）: just studio-render LogarithmIntro out/logarithm_preview.mp4 [--width=960 --height=540]
+studio-render comp="LogarithmIntro" out="out/logarithm.mp4" *args:
+    cd packages/studio && bunx remotion render src/index.ts {{comp}} "{{justfile_directory()}}/{{out}}" --browser-executable=/usr/bin/chromium {{args}}
+
+# Studio 类型检查
+studio-check:
+    cd packages/studio && bun run typecheck
+
+
