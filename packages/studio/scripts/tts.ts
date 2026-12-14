@@ -113,29 +113,52 @@ function encodeWav(samples: Float32Array, sampleRate: number): Buffer {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const t0 = Date.now();
-  console.log(`[tts] connect ${CLOUD_URL}`);
-  const client = await Client.connect(CLOUD_URL);
 
-  const result = await client.predict("/generate", [
-    args.text,
-    "",
-    handle_file(args.ref),
-    false,
-    "",
-    args.cfg,
-    false,
-    false,
-    10,
-    String(args.seed),
-  ]);
+  const attempt = async () => {
+    console.log(`[tts] connect ${CLOUD_URL}`);
+    const client = await withTimeout(Client.connect(CLOUD_URL), 60_000, "connect");
 
-  const data = result.data as Array<{ url?: string; path?: string } | undefined>;
-  const url = data?.[0]?.url ?? data?.[0]?.path;
-  if (!url) throw new Error(`返回里没有音频: ${JSON.stringify(result.data)}`);
+    const result = await withTimeout(
+      client.predict("/generate", [
+        args.text,
+        "",
+        handle_file(args.ref),
+        false,
+        "",
+        args.cfg,
+        false,
+        false,
+        10,
+        String(args.seed),
+      ]),
+      240_000,
+      "predict",
+    );
 
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`下载音频失败: ${resp.status}`);
-  const { samples, sampleRate } = decodeWav(await resp.arrayBuffer());
+    const data = result.data as Array<{ url?: string; path?: string } | undefined>;
+    const url = data?.[0]?.url ?? data?.[0]?.path;
+    if (!url) throw new Error(`返回里没有音频: ${JSON.stringify(result.data)}`);
+
+    const resp = await withTimeout(fetch(url), 60_000, "download");
+    if (!resp.ok) throw new Error(`下载音频失败: ${resp.status}`);
+    return decodeWav(await resp.arrayBuffer());
+  };
+
+  let samples: Float32Array | undefined;
+  let sampleRate = 48000;
+  let lastErr: unknown;
+  for (let i = 1; i <= 2 && !samples; i++) {
+    try {
+      const r = await attempt();
+      samples = r.samples;
+      sampleRate = r.sampleRate;
+    } catch (e) {
+      lastErr = e;
+      console.warn(`[tts] 第 ${i} 次失败: ${(e as Error).message}`);
+      if (i < 2) await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  if (!samples) throw lastErr ?? new Error("合成失败");
 
   mkdirSync(dirname(args.out), { recursive: true });
   writeFileSync(args.out, encodeWav(samples, sampleRate));
@@ -144,6 +167,15 @@ async function main() {
   console.log(
     `[tts] ${sec.toFixed(2)}s @${sampleRate}Hz -> ${args.out}（耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s）`,
   );
+}
+
+/** 云端排队/连接偶发挂死：给每步设置上限，交给上层重试。 */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} 超过 ${ms / 1000}s`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 main().catch((e) => {

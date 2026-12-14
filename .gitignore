@@ -1,7 +1,7 @@
 /target
 node_modules/
 .remotion/
-packages/studio/assets/voice/
+packages/studio/assets/voice/*.wav
 
 .agents/*.local.md
 .env

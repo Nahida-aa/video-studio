@@ -24,11 +24,11 @@ cd packages/studio
 
 # 只合成一句试听（先做音色确认）
 bun scripts/tts.ts --text "我们每天都在做乘法。" \
-  --ref assets/voice/eigen-narrator.wav --out ../../tmp/voice_test/line01.wav
+  --ref assets/voice/fixed-ref.wav --out ../../tmp/voice_test/line01.wav
 
 # 整篇批量（等音色确认后再跑）
 bun scripts/tts.ts --narration narration/logarithm/part1.md \
-  --ref assets/voice/eigen-narrator.wav --out-dir public/audio/logarithm/part1
+  --ref assets/voice/fixed-ref.wav --out-dir public/audio/logarithm/part1
 ```
 
-参考音来自原视频人声（`eigen-narrator.wav`，3.0s–15.75s）。参数与 LocalDub 一致：`cfg=3`、`seed=42`、isolated 克隆（不传转写），见 `docs/rendering/tts-localdub.md`。
+参考音是**全系列固定声音** `../assets/voice/fixed-ref.wav`（来自 LocalDub `assets/media/娘带着我们爬了七座山才到.wav`），不要按视频更换，见 `../assets/voice/README.md`。参数与 LocalDub 一致：`cfg=3`、`seed=42`、isolated 克隆（不传转写），见 `docs/rendering/tts-localdub.md`。
