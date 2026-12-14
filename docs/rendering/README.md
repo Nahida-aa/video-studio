@@ -5,6 +5,7 @@
 - [Remotion vs 自研帧管道](./remotion-vs-custom.md)：回应「Remotion 是不是偏向非代码用户」，对比 Playwright/WebGL/Manim，并记录 `packages/studio` 的工程约定。
 - `packages/studio/src/videos/logarithm/reference.ts`：原视频 `xMygCJ1FoMQ` 的真实章节时间码（对轴用）。
 - [换底公式续作分镜草案](./changing-base-storyboard.md)：推导、幂次表验证、常数缩放直觉与工程意义。
+- [音频接入方案](./audio-later.md)：先音后画的对轴流程、Remotion `<Audio>` 挂法与渲染后混音。
 - 待补：接入 TTS 后的逐句对轴流程。
 
 ## 当前状态
