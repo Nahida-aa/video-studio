@@ -1,6 +1,7 @@
 /target
 node_modules/
 .remotion/
+packages/studio/assets/voice/
 
 .agents/*.local.md
 .env
