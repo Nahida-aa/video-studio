@@ -19,6 +19,7 @@ import { Client, handle_file } from "@gradio/client";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { pauseAfter } from "./pauses.ts";
 import { capPauses, decodeWav, encodeWav, trimEdges } from "./wav.ts";
 
 const CLOUD_URL = "https://voxcpm.modelbest.cn";
@@ -58,6 +59,8 @@ type AudioEntry = {
   durationSec: number;
   /** TTS 原始输出时长 */
   rawDurationSec: number;
+  /** 这一行后面留多少秒：行尾逗号=短停顿，句号/无符号=长停顿 */
+  pauseAfterSec: number;
   cfg: number;
   seed: number;
   refSha: string;
@@ -327,6 +330,7 @@ async function main() {
       file,
       durationSec,
       rawDurationSec,
+      pauseAfterSec: pauseAfter(line.text).sec,
       cfg: args.cfg,
       seed: args.seed,
       refSha,
