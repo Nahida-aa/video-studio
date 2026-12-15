@@ -13,6 +13,8 @@
  *   整篇（按 md 一行一句，hash 未变且文件在就跳过）：
  *     bun scripts/tts.ts --narration narration/logarithm/part1.md \
  *       --ref assets/voice/fixed-ref.wav --out-dir public/audio/logarithm/part1
+ *   只合成一章 / 某几章（章节前缀或完整行 id）：
+ *     bun scripts/tts.ts ... --only 02 --only 03
  */
 
 import { Client, handle_file } from "@gradio/client";
@@ -163,6 +165,11 @@ export function parseNarration(md: string): Line[] {
   return lines;
 }
 
+/** `--only` 的选择器：章节前缀（"02" / "02-先排一张幂表"）或完整行 id。 */
+function selectedBy(selector: string, line: Line): boolean {
+  return line.id === selector || line.section.startsWith(selector) || line.id.startsWith(`${selector}/`);
+}
+
 /**
  * 去首尾静音，并把超过 maxPause 的句内停顿压到 maxPause。
  * 正常逗号（~0.25s）/ 句号（~0.45s）不动，只砍模型偶发的长空档。
@@ -273,10 +280,14 @@ async function main() {
   const mdPath = resolve(args.narration);
   const lines = parseNarration(readFileSync(mdPath, "utf8"));
   if (args.dryRun) {
+    const picked =
+      args.only.length === 0
+        ? lines
+        : lines.filter((l) => args.only.some((s) => selectedBy(s, l)));
     const bySection = new Map<string, number>();
-    for (const l of lines) bySection.set(l.section, (bySection.get(l.section) ?? 0) + 1);
+    for (const l of picked) bySection.set(l.section, (bySection.get(l.section) ?? 0) + 1);
     for (const [section, count] of bySection) console.log(`  ${section}: ${count} 句`);
-    console.log(`[tts] dry-run：${lines.length} 句，未调用云端`);
+    console.log(`[tts] dry-run：选中 ${picked.length} / 全部 ${lines.length} 句，未调用云端`);
     return;
   }
   const outDir = resolve(args.outDir);
@@ -298,7 +309,7 @@ async function main() {
     const file = `${String(line.sectionOrder).padStart(2, "0")}-${String(line.lineOrder).padStart(3, "0")}.wav`;
     const filePath = join(outDir, file);
     const prev = oldById.get(line.id);
-    const wanted = args.only.length > 0 ? args.only.includes(line.id) : true;
+    const wanted = args.only.length === 0 || args.only.some((s) => selectedBy(s, line));
     const canReuse =
       !args.force &&
       wanted &&

@@ -2,6 +2,8 @@
 node_modules/
 .remotion/
 packages/studio/assets/voice/*.wav
+# 合成音频不直接入库（每条 ~300KB，改一句就重出）；只追踪 audio.json 时长清单
+packages/studio/public/audio/**/*.wav
 
 .agents/*.local.md
 .env
