@@ -120,7 +120,7 @@ function sha256(buf: Buffer | string): string {
   return createHash("sha256").update(buf).digest("hex");
 }
 
-/** 解析口播稿：`## 01 hook` 分章，标题下非空、非引用行一句一条。 */
+/** 解析讲解稿：`## 01 hook` 分章，标题下非空、非引用行一句一条。 */
 export function parseNarration(md: string): Line[] {
   const lines: Line[] = [];
   let section = "";
@@ -147,7 +147,7 @@ export function parseNarration(md: string): Line[] {
     if (line === "" || line.startsWith("#") || line.startsWith(">")) continue;
     // 口头稿里不会出现列表/表格；出现了就直接报错，防止把格式符号读进去。
     if (/^([-*+]|\d+\.)\s|^\|/.test(line)) {
-      throw new Error(`口播稿不应包含列表/表格行: ${line}`);
+      throw new Error(`讲解稿不应包含列表/表格行: ${line}`);
     }
     lineOrder += 1;
     lines.push({
@@ -159,7 +159,7 @@ export function parseNarration(md: string): Line[] {
     });
   }
 
-  if (lines.length === 0) throw new Error("口播稿里没有可合成句子");
+  if (lines.length === 0) throw new Error("讲解稿里没有可合成句子");
   return lines;
 }
 
