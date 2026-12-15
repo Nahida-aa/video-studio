@@ -19,9 +19,10 @@ import { Client, handle_file } from "@gradio/client";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { capPauses, decodeWav, encodeWav, trimEdges } from "./wav.ts";
 
 const CLOUD_URL = "https://voxcpm.modelbest.cn";
-const AUDIO_VERSION = 1;
+const AUDIO_VERSION = 2;
 
 type Args = {
   text: string;
@@ -33,6 +34,8 @@ type Args = {
   seed: number;
   force: boolean;
   dryRun: boolean;
+  maxPause: number;
+  edge: number;
   only: string[];
 };
 
@@ -51,7 +54,10 @@ type AudioEntry = {
   text: string;
   hash: string;
   file: string;
+  /** 后处理（去首尾静音、压长停顿）之后的时长，排时间轴用这个 */
   durationSec: number;
+  /** TTS 原始输出时长 */
+  rawDurationSec: number;
   cfg: number;
   seed: number;
   refSha: string;
@@ -77,6 +83,8 @@ function parseArgs(argv: string[]): Args {
     seed: 42,
     force: false,
     dryRun: false,
+    maxPause: 0.6,
+    edge: 0.05,
     only: [],
   };
   for (let i = 0; i < argv.length; i++) {
@@ -91,6 +99,8 @@ function parseArgs(argv: string[]): Args {
     else if (k === "--seed") a.seed = Number(v());
     else if (k === "--force") a.force = true;
     else if (k === "--dry-run") a.dryRun = true;
+    else if (k === "--max-pause") a.maxPause = Number(v());
+    else if (k === "--edge") a.edge = Number(v());
     else if (k === "--only") a.only.push(v());
     else throw new Error(`未知参数: ${k}`);
   }
@@ -150,65 +160,25 @@ export function parseNarration(md: string): Line[] {
   return lines;
 }
 
-/** 解析 server 返回的 WAV（PCM16 / Float32）。 */
-function decodeWav(buf: ArrayBuffer): { samples: Float32Array; sampleRate: number } {
-  const view = new DataView(buf);
-  let offset = 12;
-  let sampleRate = 48000;
-  let bits = 16;
-  let format = 1;
-  const readStr = (pos: number, len: number) =>
-    Array.from(new Uint8Array(buf, pos, len), (c) => String.fromCharCode(c)).join("");
-
-  while (offset + 8 <= buf.byteLength) {
-    const id = readStr(offset, 4);
-    const size = view.getUint32(offset + 4, true);
-    if (id === "fmt ") {
-      format = view.getUint16(offset + 8, true);
-      sampleRate = view.getUint32(offset + 12, true);
-      bits = view.getUint16(offset + 22, true);
-    } else if (id === "data") {
-      const start = offset + 8;
-      const bytes = Math.min(size, buf.byteLength - start);
-      if (format === 3 && bits === 32) {
-        return { samples: new Float32Array(buf.slice(start, start + bytes)), sampleRate };
-      }
-      const count = bytes >> 1;
-      const int16 = new Int16Array(buf, start, count);
-      const samples = new Float32Array(count);
-      for (let i = 0; i < count; i++) samples[i] = int16[i] / 32768;
-      return { samples, sampleRate };
-    }
-    offset += 8 + size + (size & 1);
+/**
+ * 去首尾静音，并把超过 maxPause 的句内停顿压到 maxPause。
+ * 正常逗号（~0.25s）/ 句号（~0.45s）不动，只砍模型偶发的长空档。
+ */
+function postProcess(
+  wav: { samples: Float32Array; sampleRate: number },
+  maxPause: number,
+  edge = 0.05,
+): { wav: typeof wav; notes: string[] } {
+  const trimmed = trimEdges(wav, edge);
+  // --max-pause 0 = 只去首尾静音，不动句内停顿
+  const capped =
+    maxPause > 0 ? capPauses(trimmed.wav, maxPause) : { wav: trimmed.wav, edits: [] };
+  const notes: string[] = [];
+  if (trimmed.head > 0.01 || trimmed.tail > 0.01) {
+    notes.push(`首尾静音 -${(trimmed.head + trimmed.tail).toFixed(2)}s`);
   }
-  const count = buf.byteLength >> 1;
-  const int16 = new Int16Array(buf, 0, count);
-  const samples = new Float32Array(count);
-  for (let i = 0; i < count; i++) samples[i] = int16[i] / 32768;
-  return { samples, sampleRate };
-}
-
-function encodeWav(samples: Float32Array, sampleRate: number): Buffer {
-  const dataSize = samples.length * 2;
-  const buf = Buffer.alloc(44 + dataSize);
-  buf.write("RIFF", 0);
-  buf.writeUInt32LE(36 + dataSize, 4);
-  buf.write("WAVE", 8);
-  buf.write("fmt ", 12);
-  buf.writeUInt32LE(16, 16);
-  buf.writeUInt16LE(1, 20);
-  buf.writeUInt16LE(1, 22);
-  buf.writeUInt32LE(sampleRate, 24);
-  buf.writeUInt32LE(sampleRate * 2, 28);
-  buf.writeUInt16LE(2, 32);
-  buf.writeUInt16LE(16, 34);
-  buf.write("data", 36);
-  buf.writeUInt32LE(dataSize, 40);
-  for (let i = 0; i < samples.length; i++) {
-    const s = Math.max(-1, Math.min(1, samples[i]));
-    buf.writeInt16LE((s * 32767) | 0, 44 + i * 2);
-  }
-  return buf;
+  for (const e of capped.edits) notes.push(`内停顿 ${e.duration.toFixed(2)}s→${maxPause}s`);
+  return { wav: capped.wav, notes };
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -344,12 +314,11 @@ async function main() {
       continue;
     }
 
-    const { samples, sampleRate } = await withRetry(
-      () => synth.synthesize(line.text),
-      `合成 ${line.id}`,
-    );
-    const durationSec = samples.length / sampleRate;
-    writeFileSync(filePath, encodeWav(samples, sampleRate));
+    const raw = await withRetry(() => synth.synthesize(line.text), `合成 ${line.id}`);
+    const fixed = postProcess(raw, args.maxPause, args.edge);
+    const durationSec = fixed.wav.samples.length / fixed.wav.sampleRate;
+    const rawDurationSec = raw.samples.length / raw.sampleRate;
+    writeFileSync(filePath, encodeWav(fixed.wav));
     entries.push({
       id: line.id,
       section: line.section,
@@ -357,13 +326,15 @@ async function main() {
       hash,
       file,
       durationSec,
+      rawDurationSec,
       cfg: args.cfg,
       seed: args.seed,
       refSha,
     });
     done += 1;
+    const note = fixed.notes.length > 0 ? ` [${fixed.notes.join(", ")}]` : "";
     console.log(
-      `[tts] ${line.id} ${durationSec.toFixed(2)}s (${done} 新 / ${reused} 复用) ${line.text.slice(0, 18)}…`,
+      `[tts] ${line.id} ${durationSec.toFixed(2)}s (${done} 新 / ${reused} 复用)${note} ${line.text.slice(0, 18)}…`,
     );
     writeFileSync(
       manifestPath,
@@ -407,15 +378,14 @@ async function main() {
 async function runSingle(args: Args, refSha: string) {
   const synth = new Synth(resolve(args.ref), args.cfg, args.seed);
   const t0 = Date.now();
-  const { samples, sampleRate } = await withRetry(
-    () => synth.synthesize(args.text),
-    "合成",
-  );
+  const raw = await withRetry(() => synth.synthesize(args.text), "合成");
+  const fixed = postProcess(raw, args.maxPause, args.edge);
   mkdirSync(dirname(args.out), { recursive: true });
-  writeFileSync(args.out, encodeWav(samples, sampleRate));
-  const sec = samples.length / sampleRate;
+  writeFileSync(args.out, encodeWav(fixed.wav));
+  const sec = fixed.wav.samples.length / fixed.wav.sampleRate;
+  const note = fixed.notes.length > 0 ? ` [${fixed.notes.join(", ")}]` : "";
   console.log(
-    `[tts] ${sec.toFixed(2)}s @${sampleRate}Hz -> ${args.out}（耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s, ref ${refSha.slice(0, 8)}）`,
+    `[tts] ${sec.toFixed(2)}s @${fixed.wav.sampleRate}Hz -> ${args.out}（耗时 ${((Date.now() - t0) / 1000).toFixed(1)}s, ref ${refSha.slice(0, 8)}）${note}`,
   );
 }
 

@@ -57,6 +57,20 @@ studio-still comp="LogarithmIntro" frame="110" out="tmp/studio_check/still.png":
 studio-render comp="LogarithmIntro" out="out/logarithm.mp4" *args:
     cd packages/studio && bunx remotion render src/index.ts {{comp}} "{{justfile_directory()}}/{{out}}" --browser-executable=/usr/bin/chromium {{args}}
 
+# 单句试听（固定参考音 assets/voice/fixed-ref.wav，参数同 LocalDub）
+# just studio-say "我们每天都在做乘法。" tmp/voice_test/line01.wav
+studio-say text out="tmp/voice_test/line.wav" *args:
+    cd packages/studio && bun scripts/tts.ts --text "{{text}}" --ref assets/voice/fixed-ref.wav --out "{{justfile_directory()}}/{{out}}" {{args}}
+
+# 整篇逐句合成（hash 未变则跳过）: just studio-tts narration/logarithm/part1.md
+studio-tts md="narration/logarithm/part1.md" out-dir="public/audio/logarithm/part1" *args:
+    cd packages/studio && bun scripts/tts.ts --narration "{{md}}" --ref assets/voice/fixed-ref.wav --out-dir "{{out-dir}}" {{args}}
+
+# 语音后处理体检/修复（去首尾静音、压超长停顿）
+# just studio-audio-fix tmp/voice_test/line01.wav [--out ...] [--max-pause 0.6]
+studio-audio-fix in *args:
+    cd packages/studio && bun scripts/audio_fix.ts --in "{{justfile_directory()}}/{{in}}" {{args}}
+
 # Studio 类型检查
 studio-check:
     cd packages/studio && bun run typecheck
