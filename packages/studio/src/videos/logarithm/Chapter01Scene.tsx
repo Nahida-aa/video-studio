@@ -116,6 +116,9 @@ const ModernStage: React.FC<{ t: number }> = ({ t }) => {
         {TYPE_TEXT.split("").map((ch, i) => (
           <tspan key={i} fill={i < typed ? MATH_PALETTE.text : "transparent"}>{ch}</tspan>
         ))}
+        {/* 打字光标：插入在已打字符之后、透明占位之前，宽度固定不影响居中；2Hz 闪烁，打完隐藏 */}
+        <tspan fill={MATH_PALETTE.text} fontSize={76}
+          opacity={typed < TYPE_TEXT.length && Math.floor(t * 2) % 2 === 0 ? 1 : 0}>|</tspan>
         <tspan fill={MATH_PALETTE.amber} fontSize={110} opacity={resultP}
           style={{ filter: "drop-shadow(0 0 26px rgba(245,158,11,0.4))" }}>
           314,340
