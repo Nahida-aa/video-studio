@@ -93,18 +93,29 @@ export const Chapter01Scene: React.FC = () => {
  */
 const RESULT_AT = 4.30;
 
+const TYPE_TEXT = "372 × 845 = ";
+const TYPE_START = 0.2;
+// 打字速度对齐「输入两个数」发音：相对 0→1.234s（逗号静音起点），字符逐个出现。
+const TYPE_END = 1.234;
+
 const ModernStage: React.FC<{ t: number }> = ({ t }) => {
-  const writeOp = interpolate(t, [0.2, 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const typed = Math.floor(
+    interpolate(t, [TYPE_START, TYPE_END], [0, TYPE_TEXT.length], {
+      extrapolateLeft: "clamp", extrapolateRight: "clamp",
+    }),
+  );
   const resultP = interpolate(t, [RESULT_AT, RESULT_AT + 0.22], [0, 1], {
     extrapolateLeft: "clamp", extrapolateRight: "clamp",
   });
   return (
     <g>
-      {/* 整条算式用一个 text 居中，答案作为 tspan 在同一行后半段跳出 */}
+      {/* 整条算式居中：未打出的字符用透明占位保持宽度稳定，答案作为 tspan 唰地跳出 */}
       <text x={960} y={540} textAnchor="middle" fontSize={96}
         fontFamily="DejaVu Serif, serif"
         style={{ filter: "drop-shadow(0 0 18px rgba(255,255,255,0.25))" }}>
-        <tspan fill={MATH_PALETTE.text} opacity={writeOp}>372 × 845 = </tspan>
+        {TYPE_TEXT.split("").map((ch, i) => (
+          <tspan key={i} fill={i < typed ? MATH_PALETTE.text : "transparent"}>{ch}</tspan>
+        ))}
         <tspan fill={MATH_PALETTE.amber} fontSize={110} opacity={resultP}
           style={{ filter: "drop-shadow(0 0 26px rgba(245,158,11,0.4))" }}>
           314,340
@@ -124,8 +135,11 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const clockAngle = hour / 12 * 360;
   const partials = [1860, 1488, 2976]; // 372×5, 372×4, 372×8（逐位错位）
   const rightEdge = 1180;
-  const topY = 350;
-  const lineH = 82;
+  const topY = 300; // 整体上移，给底部结果和字幕留出间隙
+  // 数字行间距按字形边界算：372 字形底=基线350，845 字形顶=基线-49。
+  // 要让「数字上下间距」=「横线到数字的间距」(GAP=63)，则基线间距=63+49=112。
+  const opRowH = 63 + 0.75 * 64; // 112
+  const lineH = 82;              // 部分积行间距
   // SVG <text> 的 y 是基线，不是字形中心：上方 845 字形的下沿在 baseline+desc，
   // 下方部分积字形的上沿在 baseline-asc。要让横线到上/下数字的**视觉间距**相等，
   // 必须按字形边界算，而不是按基线算（基线等距时视觉上仍会偏向一侧）。
@@ -137,7 +151,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const ascPart = 0.75 * PART_FONT;                // 部分积字形上沿 ≈39
   const descPart = 0;
   const ascOp = 0.75 * OP_FONT;
-  const underlineY = topY + lineH + descOp + GAP;  // 502
+  const underlineY = topY + opRowH + descOp + GAP;
   const partialY = (i: number) => underlineY + GAP + ascPart + i * lineH;
   const underline2Y = partialY(partials.length - 1) + descPart + GAP;
   const resultY = underline2Y + GAP + ascOp;
@@ -163,8 +177,8 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
       ))}
       {/* 竖式 */}
       <text x={rightEdge} y={topY} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
-      <text x={rightEdge} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
-      <text x={rightEdge - 150} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
+      <text x={rightEdge} y={topY + opRowH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
+      <text x={rightEdge - 150} y={topY + opRowH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
       <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
       {partials.map((v, i) => {
         const op = interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
