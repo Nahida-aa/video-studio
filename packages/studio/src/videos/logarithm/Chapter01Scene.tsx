@@ -86,24 +86,38 @@ export const Chapter01Scene: React.FC = () => {
   );
 };
 
-/** 舞台 1：中心乘法，结果"唰"地跳出。 */
+/**
+ * 舞台 1：中心一行演示 372 × 845 = 314,340。
+ * 答案在字幕「答案立刻」发音时（≈4.30s）唰地跳出，用黄色；
+ * 同时左上角出现青绿色 t = 0.01s（现代计算，对比舞台 2 的 1614 年 t≈4.4h）。
+ */
+const RESULT_AT = 4.30;
+
 const ModernStage: React.FC<{ t: number }> = ({ t }) => {
   const writeOp = interpolate(t, [0.2, 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const resultP = interpolate(t, [1.4, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const resultP = interpolate(t, [RESULT_AT, RESULT_AT + 0.22], [0, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
   return (
     <g>
-      <text x={960} y={480} fill={MATH_PALETTE.text} fontSize={96} textAnchor="middle"
+      {/* 算式主体（同一行，左半） */}
+      <text x={880} y={540} fill={MATH_PALETTE.text} fontSize={96} textAnchor="end"
         fontFamily="DejaVu Serif, serif" opacity={writeOp}
         style={{ filter: "drop-shadow(0 0 18px rgba(255,255,255,0.25))" }}>
-        372 × 845
+        372 × 845 =
       </text>
-      <g opacity={resultP} transform={`translate(${(1 - resultP) * 40} 0)`}>
-        <text x={960} y={620} fill={MATH_PALETTE.green} fontSize={110} textAnchor="middle"
+      {/* 答案（同一行，右半，黄色，唰地跳出） */}
+      <g opacity={resultP} transform={`translate(${(1 - resultP) * 36} 0)`}>
+        <text x={920} y={540} fill={MATH_PALETTE.amber} fontSize={110} textAnchor="start"
           fontFamily="DejaVu Serif, serif"
-          style={{ filter: "drop-shadow(0 0 24px rgba(134,239,172,0.35))" }}>
-          = 314,340
+          style={{ filter: "drop-shadow(0 0 26px rgba(245,158,11,0.4))" }}>
+          314,340
         </text>
       </g>
+      {/* 左上角计时：答案出现时同步画出 */}
+      <text x={140} y={130} fill={MATH_PALETTE.cyan} fontSize={44} fontFamily="DejaVu Serif, serif" opacity={resultP}>
+        t = 0.01s
+      </text>
     </g>
   );
 };
