@@ -115,7 +115,7 @@ const ModernStage: React.FC<{ t: number }> = ({ t }) => {
         </text>
       </g>
       {/* 左上角计时：答案出现时同步画出 */}
-      <text x={140} y={130} fill={MATH_PALETTE.cyan} fontSize={44} fontFamily="DejaVu Serif, serif" opacity={resultP}>
+      <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={44} fontFamily="DejaVu Serif, serif" opacity={resultP}>
         t = 0.01s
       </text>
     </g>
@@ -130,7 +130,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const rightEdge = 1180;
   const topY = 350;
   const lineH = 82;
-  const underlineY = topY + 2 * lineH + 6;
+  const underlineY = topY + 2 * lineH;
 
   return (
     <g>
@@ -154,7 +154,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
       {/* 竖式 */}
       <text x={rightEdge} y={topY} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
       <text x={rightEdge} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
-      <text x={rightEdge - 340} y={topY + lineH} fill={MATH_PALETTE.cyan} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
+      <text x={rightEdge - 150} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
       <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
       {partials.map((v, i) => {
         const op = interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
