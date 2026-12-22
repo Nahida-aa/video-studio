@@ -26,9 +26,7 @@ export const SubtitleBar: React.FC<{ lines: CaptionLine[] }> = ({ lines }) => {
     >
       <div
         style={{
-          background: "rgba(11, 13, 18, 0.78)",
-          border: "1px solid rgba(255, 255, 255, 0.12)",
-          borderRadius: 12,
+          background: "transparent",
           padding: "14px 32px",
           fontSize: 34,
           fontWeight: 500,
@@ -37,7 +35,7 @@ export const SubtitleBar: React.FC<{ lines: CaptionLine[] }> = ({ lines }) => {
           letterSpacing: "0.02em",
           maxWidth: "82%",
           textAlign: "center",
-          boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
+          textShadow: "0 2px 12px rgba(0,0,0,0.95), 0 0 5px rgba(0,0,0,0.95)",
         }}
       >
         {active.text}
