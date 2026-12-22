@@ -100,20 +100,16 @@ const ModernStage: React.FC<{ t: number }> = ({ t }) => {
   });
   return (
     <g>
-      {/* 算式主体（同一行，左半） */}
-      <text x={880} y={540} fill={MATH_PALETTE.text} fontSize={96} textAnchor="end"
-        fontFamily="DejaVu Serif, serif" opacity={writeOp}
+      {/* 整条算式用一个 text 居中，答案作为 tspan 在同一行后半段跳出 */}
+      <text x={960} y={540} textAnchor="middle" fontSize={96}
+        fontFamily="DejaVu Serif, serif"
         style={{ filter: "drop-shadow(0 0 18px rgba(255,255,255,0.25))" }}>
-        372 × 845 =
-      </text>
-      {/* 答案（同一行，右半，黄色，唰地跳出） */}
-      <g opacity={resultP} transform={`translate(${(1 - resultP) * 36} 0)`}>
-        <text x={920} y={540} fill={MATH_PALETTE.amber} fontSize={110} textAnchor="start"
-          fontFamily="DejaVu Serif, serif"
+        <tspan fill={MATH_PALETTE.text} opacity={writeOp}>372 × 845 = </tspan>
+        <tspan fill={MATH_PALETTE.amber} fontSize={110} opacity={resultP}
           style={{ filter: "drop-shadow(0 0 26px rgba(245,158,11,0.4))" }}>
           314,340
-        </text>
-      </g>
+        </tspan>
+      </text>
       {/* 左上角计时：答案出现时同步画出 */}
       <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={44} fontFamily="DejaVu Serif, serif" opacity={resultP}>
         t = 0.01s
@@ -130,12 +126,26 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const rightEdge = 1180;
   const topY = 350;
   const lineH = 82;
-  const underlineY = topY + 2 * lineH;
+  // SVG <text> 的 y 是基线，不是字形中心：上方 845 字形的下沿在 baseline+desc，
+  // 下方部分积字形的上沿在 baseline-asc。要让横线到上/下数字的**视觉间距**相等，
+  // 必须按字形边界算，而不是按基线算（基线等距时视觉上仍会偏向一侧）。
+  const OP_FONT = 64;
+  const PART_FONT = 52;
+  const GAP = 63;                                  // 横线两侧各留的视觉间距
+  // 数字没有下延部（字形下沿≈基线），所以 desc 取 0；只有上沿需要 asc。
+  const descOp = 0;
+  const ascPart = 0.75 * PART_FONT;                // 部分积字形上沿 ≈39
+  const descPart = 0;
+  const ascOp = 0.75 * OP_FONT;
+  const underlineY = topY + lineH + descOp + GAP;  // 502
+  const partialY = (i: number) => underlineY + GAP + ascPart + i * lineH;
+  const underline2Y = partialY(partials.length - 1) + descPart + GAP;
+  const resultY = underline2Y + GAP + ascOp;
 
   return (
     <g>
       <text x={1780} y={130} fill={MATH_PALETTE.amber} fontSize={44} textAnchor="end" fontFamily="DejaVu Serif, serif">1614</text>
-      <text x={140} y={130} fill={MATH_PALETTE.amber} fontSize={40} fontFamily="DejaVu Serif, serif">t ≈ {hour.toFixed(1)} h</text>
+      <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={40} fontFamily="DejaVu Serif, serif">t ≈ {hour.toFixed(1)} h</text>
       <g transform="translate(1740 250)" stroke="#b7bcc6" fill="none">
         <circle r={70} strokeWidth={3} />
         {Array.from({ length: 12 }).map((_, i) => {
@@ -159,16 +169,16 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
       {partials.map((v, i) => {
         const op = interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         return (
-          <text key={i} x={rightEdge - i * 36} y={underlineY + lineH * (i + 1)} fill={MATH_PALETTE.text}
+          <text key={i} x={rightEdge - i * 36} y={partialY(i)} fill={MATH_PALETTE.text}
             fontSize={52} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={op}>
             {v.toLocaleString("en-US")}
           </text>
         );
       })}
-      <line x1={rightEdge - 380} y1={underlineY + lineH * (partials.length + 1) + 4} x2={rightEdge + 10}
-        y2={underlineY + lineH * (partials.length + 1) + 4} stroke={MATH_PALETTE.muted} strokeWidth={3}
+      <line x1={rightEdge - 380} y1={underline2Y} x2={rightEdge + 10}
+        y2={underline2Y} stroke={MATH_PALETTE.muted} strokeWidth={3}
         opacity={interpolate(t, [4.2, 4.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
-      <text x={rightEdge} y={underlineY + lineH * (partials.length + 2) + 4} fill={MATH_PALETTE.amber}
+      <text x={rightEdge} y={resultY} fill={MATH_PALETTE.amber}
         fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif"
         opacity={interpolate(t, [4.8, 5.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>
         314,340
