@@ -8,6 +8,10 @@ import {
   PART1_DURATION_FRAMES,
   LogarithmPart1,
 } from "./videos/logarithm/LogarithmPart1";
+import {
+  CHAPTER01_DURATION_FRAMES,
+  LogarithmChapter01,
+} from "./videos/logarithm/LogarithmChapter01";
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -24,6 +28,14 @@ export const RemotionRoot: React.FC = () => {
         id="LogarithmPart1"
         component={LogarithmPart1}
         durationInFrames={PART1_DURATION_FRAMES}
+        fps={30}
+        width={1920}
+        height={1080}
+      />
+      <Composition
+        id="LogarithmChapter01"
+        component={LogarithmChapter01}
+        durationInFrames={CHAPTER01_DURATION_FRAMES}
         fps={30}
         width={1920}
         height={1080}
