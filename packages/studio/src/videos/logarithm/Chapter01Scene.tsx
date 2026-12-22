@@ -136,25 +136,22 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const partials = [1860, 1488, 2976]; // 372×5, 372×4, 372×8（逐位错位）
   const rightEdge = 1180;
   const topY = 300; // 整体上移，给底部结果和字幕留出间隙
-  // 数字行间距按字形边界算：372 字形底=基线350，845 字形顶=基线-49。
-  // 要让「数字上下间距」=「横线到数字的间距」(GAP=63)，则基线间距=63+49=112。
-  const opRowH = 63 + 0.75 * 64; // 112
-  const lineH = 82;              // 部分积行间距
-  // SVG <text> 的 y 是基线，不是字形中心：上方 845 字形的下沿在 baseline+desc，
-  // 下方部分积字形的上沿在 baseline-asc。要让横线到上/下数字的**视觉间距**相等，
-  // 必须按字形边界算，而不是按基线算（基线等距时视觉上仍会偏向一侧）。
-  const OP_FONT = 64;
-  const PART_FONT = 52;
-  const GAP = 63;                                  // 横线两侧各留的视觉间距
-  // 数字没有下延部（字形下沿≈基线），所以 desc 取 0；只有上沿需要 asc。
-  const descOp = 0;
-  const ascPart = 0.75 * PART_FONT;                // 部分积字形上沿 ≈39
-  const descPart = 0;
-  const ascOp = 0.75 * OP_FONT;
-  const underlineY = topY + opRowH + descOp + GAP;
-  const partialY = (i: number) => underlineY + GAP + ascPart + i * lineH;
-  const underline2Y = partialY(partials.length - 1) + descPart + GAP;
-  const resultY = underline2Y + GAP + ascOp;
+  // 以部分积（中间那几行）为准：全竖式统一字号 52、统一基线网格。
+  // 所有数字（372/845/部分积/结果）字号相同、基线等距，横线占一个网格行，
+  // 这样「数字之间」「数字与横线之间」的边缘到边缘间距自然完全一致。
+  const NUM_FONT = 52;
+  // 以部分积为准：所有相邻行的**边缘到边缘**间距统一为 38px。
+  // 数字字形上沿≈39、下沿=基线；含逗号的行（1,860 等）下沿=基线+5。
+  const GAP = 38;
+  const ASC = 39;   // 数字字形上沿
+  const DESC = 5;   // 逗号下沿
+  const b0 = topY;                          // 372 基线（字形底=基线）
+  const b1 = b0 + GAP + ASC;                // 845 基线
+  const underlineY = b1 + GAP;              // 第一条横线（845 底与 1,860 顶之间）
+  const p0 = underlineY + GAP + ASC;        // 1,860 基线
+  const partialY = (i: number) => p0 + i * (ASC + DESC + GAP);
+  const underline2Y = partialY(partials.length - 1) + DESC + GAP;
+  const resultY = underline2Y + GAP + ASC;  // 最终结果基线
 
   return (
     <g>
@@ -176,15 +173,15 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
         </g>
       ))}
       {/* 竖式 */}
-      <text x={rightEdge} y={topY} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
-      <text x={rightEdge} y={topY + opRowH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
-      <text x={rightEdge - 150} y={topY + opRowH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
+      <text x={rightEdge} y={b0} fill={MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
+      <text x={rightEdge} y={b1} fill={MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
+      <text x={rightEdge - 120} y={b1} fill={MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
       <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
       {partials.map((v, i) => {
         const op = interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         return (
           <text key={i} x={rightEdge - i * 36} y={partialY(i)} fill={MATH_PALETTE.text}
-            fontSize={52} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={op}>
+            fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={op}>
             {v.toLocaleString("en-US")}
           </text>
         );
@@ -193,7 +190,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
         y2={underline2Y} stroke={MATH_PALETTE.muted} strokeWidth={3}
         opacity={interpolate(t, [4.2, 4.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
       <text x={rightEdge} y={resultY} fill={MATH_PALETTE.amber}
-        fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif"
+        fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif"
         opacity={interpolate(t, [4.8, 5.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>
         314,340
       </text>
