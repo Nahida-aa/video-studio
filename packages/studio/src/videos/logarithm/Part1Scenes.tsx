@@ -250,20 +250,52 @@ const SplitCompare: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
   );
 };
 
-/** 01-f × 引向 +，卡住冒问号 */
+/**
+ * 01-f × 引向 +，卡住冒问号（参考原视频 19s 的手绘弧线动画）：
+ * 红色 × 先出现 → 灰色弧线从 × 向 + 画出 → 顶点冒出橙色 ? → 绿色 + 出现 → 底部示例对照。
+ */
 const MulToAddArrow: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
   const frame = useCurrentFrame();
-  const p = interpolate(frame, [10, durationInFrames - 20], [0, 1], {
+  const total = durationInFrames;
+  const mulOp = fade(frame, 12);
+  const arcP = interpolate(frame, [18, total * 0.6], [0, 1], {
     extrapolateLeft: "clamp", extrapolateRight: "clamp",
   });
+  const qOp = interpolate(frame, [total * 0.45, total * 0.6], [0, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+  const plusOp = interpolate(frame, [total * 0.55, total * 0.7], [0, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+  const exOp = interpolate(frame, [total * 0.72, total * 0.9], [0, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+
+  const cx = 760;   // × 中心
+  const plusX = 1160;
+  const y = 520;    // 符号所在行
+  const apexY = 380;
+  const mx = (cx + plusX) / 2;
+  // 手绘感：二次贝塞尔，从左端画到右端
+  const d = `M ${cx + 70} ${y} Q ${mx} ${apexY - 90} ${plusX - 70} ${y}`;
+  const approxLen = Math.hypot(plusX - cx - 140, 110) * 1.25;
+
   return (
     <AbsoluteFill>
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        <text x={620} y={540} fill={MATH_PALETTE.coral} fontSize={140} textAnchor="middle" fontFamily="DejaVu Serif, serif">×</text>
-        <text x={1300} y={540} fill={MATH_PALETTE.green} fontSize={140} textAnchor="middle" fontFamily="DejaVu Serif, serif">+</text>
-        <JumpArc x1={730} x2={1180} y={510} arcHeight={90} label="" color={MATH_PALETTE.amber} progress={Math.min(p * 1.4, 1)} />
-        <text x={960} y={360} fill={MATH_PALETTE.amber} fontSize={72} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={p > 0.7 ? 1 : 0}>?</text>
+        {/* 红色 × */}
+        <text x={cx} y={y} fill="#f0523a" fontSize={140} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={mulOp}>×</text>
+        {/* 灰色手绘弧线，随进度画出 */}
+        <path d={d} fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
+          strokeDasharray={approxLen} strokeDashoffset={approxLen * (1 - arcP)} opacity={arcP} />
+        {/* 顶点问号 */}
+        <text x={mx} y={apexY} fill={MATH_PALETTE.amber} fontSize={64} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={qOp}>?</text>
+        {/* 绿色 + */}
+        <text x={plusX} y={y} fill="#8fd66f" fontSize={140} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={plusOp}>+</text>
+        {/* 底部示例对照 */}
+        <text x={cx} y={y + 140} fill="#f0523a" fontSize={40} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={exOp}>48 × 37 = ? ✗</text>
+        <text x={plusX} y={y + 140} fill="#8fd66f" fontSize={40} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={exOp}>48 + 37 = 85 ✓</text>
       </svg>
       <Caption text={beat.caption} frame={frame} total={durationInFrames} />
     </AbsoluteFill>
@@ -295,7 +327,7 @@ const XS = POWERS.map((_, i) => 290 + i * 268);
 const TOP_Y = 420;
 const BOT_Y = 590;
 
-/** 02-a 空桌面 + 卡片 2 + ×2 印章 */
+/** 02-a 空桌面 + 只有卡片 2（×2 印章留到 02-b 第一道弧线出现时） */
 const PowersIntro: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
   const frame = useCurrentFrame();
   const op = fade(frame, 16);
@@ -304,7 +336,6 @@ const PowersIntro: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
         <Card x={XS[0]} y={TOP_Y} value={2} opacity={op} />
-        <text x={XS[0] + 150} y={TOP_Y - 40} fill={MATH_PALETTE.amber} fontSize={40} fontFamily="DejaVu Serif, serif" opacity={fade(frame, 30)}>×2</text>
       </svg>
       <Caption text={beat.caption} frame={frame} total={durationInFrames} />
     </AbsoluteFill>
