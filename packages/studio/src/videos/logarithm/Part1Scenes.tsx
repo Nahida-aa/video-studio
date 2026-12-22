@@ -68,15 +68,14 @@ const Caption: React.FC<{ text: string; frame: number; total: number }> = ({
     >
       <div
         style={{
-          background: "rgba(11,13,18,0.82)",
-          border: "1px solid rgba(255,255,255,0.12)",
-          borderRadius: 12,
+          background: "transparent",
           padding: "12px 28px",
           fontSize: 30,
           color: MATH_PALETTE.text,
           fontFamily: "Noto Sans CJK SC, Inter, sans-serif",
           maxWidth: "84%",
           textAlign: "center",
+          textShadow: "0 2px 12px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.9)",
         }}
       >
         {text}
@@ -96,14 +95,11 @@ const MulFormula: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
     <AbsoluteFill>
       <MathGrid showGrid={false} />
       <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", gap: 40 }}>
-        <div style={{ fontSize: 30, color: MATH_PALETTE.muted, fontFamily: "Noto Sans CJK SC, sans-serif", opacity: op }}>
-          我们每天都在做乘法
-        </div>
         <div style={{ opacity: op }}>
           <Formula tex="48{,}392 \times 79{,}416" fontSize={84} />
         </div>
         <div style={{ opacity: resultOp, transform: `translateY(${(1 - resultOp) * 20}px)` }}>
-          <Formula tex="=\, 3{,}840{,}102{,}672" fontSize={72} color={MATH_PALETTE.green} glow="rgba(134,239,172,0.3)" />
+          <Formula tex="=\, 3{,}843{,}099{,}072" fontSize={72} color={MATH_PALETTE.green} glow="rgba(134,239,172,0.3)" />
         </div>
       </AbsoluteFill>
       <Caption text={beat.caption} frame={frame} total={durationInFrames} />
@@ -111,15 +107,20 @@ const MulFormula: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
   );
 };
 
-/** 01-b 年份倒拨 + 手算竖式 */
+/** 01-b 年份倒拨 + 手算竖式（逐位乘、逐行错位相加） */
 const HandCalc: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
   const frame = useCurrentFrame();
   const year = Math.round(interpolate(frame, [0, durationInFrames], [2026, 1620], {
     extrapolateLeft: "clamp", extrapolateRight: "clamp",
   }));
-  const penY = interpolate(frame, [20, durationInFrames - 10], [0, 120], {
-    extrapolateLeft: "clamp", extrapolateRight: "clamp",
-  });
+
+  // 被乘数 48392，逐位部分积（乘数 79416 的每一位，从个位起）
+  const partials = [290352, 48392, 193568, 435528, 338744];
+  const rightEdge = 1180; // 所有数字右对齐到这条竖线
+  const topY = 300;
+  const lineH = 92;
+  const underlineY = topY + 2 * lineH + 8;
+
   return (
     <AbsoluteFill>
       <MathGrid />
@@ -127,17 +128,51 @@ const HandCalc: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
         {year}
       </div>
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        <text x={760} y={430} fill={MATH_PALETTE.text} fontSize={72} fontFamily="DejaVu Serif, serif">48,392</text>
-        <text x={760} y={520} fill={MATH_PALETTE.text} fontSize={72} fontFamily="DejaVu Serif, serif">× 79,416</text>
-        <line x1={700} y1={550} x2={1120} y2={550} stroke={MATH_PALETTE.muted} strokeWidth={3} />
-        {[0, 1, 2].map((i) => (
-          <text key={i} x={780 + i * 100} y={640} fill={MATH_PALETTE.amber} fontSize={64} fontFamily="DejaVu Serif, serif" opacity={fade(frame, 30 + i * 25)}>
-            {["2", "5", "7"][i]}
-          </text>
-        ))}
-        <g transform={`translate(1120 ${440 + penY})`} opacity={fade(frame, 12)}>
-          <line x1={0} y1={0} x2={-18} y2={-46} stroke={MATH_PALETTE.cyan} strokeWidth={5} strokeLinecap="round" />
-        </g>
+        {/* 被乘数 / 乘数，右对齐；乘号放在乘数左侧 */}
+        <text x={rightEdge} y={topY} fill={MATH_PALETTE.text} fontSize={68} textAnchor="end" fontFamily="DejaVu Serif, serif">48,392</text>
+        <text x={rightEdge} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={68} textAnchor="end" fontFamily="DejaVu Serif, serif">79,416</text>
+        <text x={rightEdge - 470} y={topY + lineH} fill={MATH_PALETTE.cyan} fontSize={68} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
+        {/* 第一条横线 */}
+        <line x1={rightEdge - 520} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
+        {/* 逐行部分积，每行随乘数位向右错一位 */}
+        {partials.map((v, i) => {
+          const op = fade(frame, 40 + i * 18);
+          return (
+            <text
+              key={i}
+              x={rightEdge - i * 34}
+              y={underlineY + lineH * (i + 1)}
+              fill={MATH_PALETTE.amber}
+              fontSize={56}
+              textAnchor="end"
+              fontFamily="DejaVu Serif, serif"
+              opacity={op}
+            >
+              {v.toLocaleString("en-US")}
+            </text>
+          );
+        })}
+        {/* 第二条横线 + 最终结果 */}
+        <line
+          x1={rightEdge - 520}
+          y1={underlineY + lineH * (partials.length + 1) + 6}
+          x2={rightEdge + 10}
+          y2={underlineY + lineH * (partials.length + 1) + 6}
+          stroke={MATH_PALETTE.muted}
+          strokeWidth={3}
+          opacity={fade(frame, 40 + partials.length * 18)}
+        />
+        <text
+          x={rightEdge}
+          y={underlineY + lineH * (partials.length + 2) + 6}
+          fill={MATH_PALETTE.green}
+          fontSize={68}
+          textAnchor="end"
+          fontFamily="DejaVu Serif, serif"
+          opacity={fade(frame, 55 + partials.length * 18)}
+        >
+          3,843,099,072
+        </text>
       </svg>
       <Caption text={beat.caption} frame={frame} total={durationInFrames} />
     </AbsoluteFill>
@@ -305,7 +340,18 @@ const PowersGrow: React.FC<SceneProps> = ({ beat, durationInFrames }) => {
 const PowersGeneric: React.FC<SceneProps & { mode: "align" | "count" | "flip-a" | "flip-b" | "full" }> = ({ beat, durationInFrames, mode }) => {
   const frame = useCurrentFrame();
   const lineOp = mode === "align" ? fade(frame, 20) : 1;
-  const countOp = mode === "count" || mode === "flip-a" || mode === "flip-b" || mode === "full" ? fade(frame, 24) : 0;
+  // 计数依次出现且保留：02-d 写 1；02-e 写 2、3；02-f 写 4、5、6（2、3 仍在）。
+  // 每个 beat 内新出现的按卡片逐个错开，避免「先 2、3 再 4、5、6」成组跳出。
+  const revealIdx: number[] =
+    mode === "count" ? [0] :
+    mode === "flip-a" ? [0, 1, 2] :
+    mode === "flip-b" ? [0, 1, 2, 3, 4, 5] :
+    mode === "full" ? [0, 1, 2, 3, 4, 5] : [];
+  const newIdx: number[] =
+    mode === "count" ? [0] :
+    mode === "flip-a" ? [1, 2] :
+    mode === "flip-b" ? [3, 4, 5] :
+    mode === "full" ? [0, 1, 2, 3, 4, 5] : [];
   const flipTarget = mode === "flip-a" ? [1, 2] : mode === "flip-b" ? [3, 4, 5] : [];
   return (
     <AbsoluteFill>
@@ -314,15 +360,21 @@ const PowersGeneric: React.FC<SceneProps & { mode: "align" | "count" | "flip-a" 
         {lineOp > 0 && <line x1={180} y1={TOP_Y + 60} x2={1740} y2={TOP_Y + 60} stroke="rgba(255,255,255,0.35)" strokeWidth={3} />}
         {POWERS.map((p, i) => {
           const flipped = flipTarget.includes(i);
+          const newOrder = newIdx.indexOf(i);
+          const countOpacity = revealIdx.indexOf(i) < 0
+            ? 0
+            : newOrder < 0
+              ? 1 // 之前已出现的计数保持显示
+              : fade(frame, 12 + newOrder * 20);
           return (
             <g key={p.val}>
               <Card x={XS[i]} y={TOP_Y} value={p.val} />
               {flipped && (
-                <text x={XS[i]} y={TOP_Y - 80} fill={MATH_PALETTE.cyan} fontSize={30} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={fade(frame, 18 + i * 8)}>
+                <text x={XS[i]} y={TOP_Y - 80} fill={MATH_PALETTE.cyan} fontSize={30} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={countOpacity}>
                   {"2×".repeat(p.exp - 1) + "2"}
                 </text>
               )}
-              <text x={XS[i]} y={BOT_Y} fill={flipped ? MATH_PALETTE.green : MATH_PALETTE.amber} fontSize={50} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={countOp * (mode === "count" ? fade(frame, 30 + i * 10) : 1)}>
+              <text x={XS[i]} y={BOT_Y} fill={flipped ? MATH_PALETTE.green : MATH_PALETTE.amber} fontSize={50} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={countOpacity}>
                 {p.exp}
               </text>
             </g>
