@@ -1,150 +1,213 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
-import { Formula } from "../../components/math/Formula";
 import { MATH_PALETTE, MathGrid } from "../../components/math/MathGrid";
 
 const F = 30;
-const s = (sec: number) => sec * F;
+const at = (sec: number) => sec * F;
 
-/** 01 章连续舞台：所有元素按绝对时间出现后保留（淡出而非消失），不随句子切换重置。 */
+/**
+ * 01 章舞台：按叙事设计切换舞台（不是靠标题切换），舞台之间做短交叉淡入淡出。
+ * 每个舞台内部元素出现后保留、连续演化；舞台切换由设计边界决定，边界对齐旁白句子。
+ * 关键数字统一用 372 × 845 = 314,340（与原视频一致）。
+ */
+const STAGES = [
+  { id: "modern", start: 0, end: 7.09 },          // 我们每天都在做乘法 / 输入两个数答案立刻出来
+  { id: "manual", start: 7.09, end: 16.37 },      // 四百年前手算大半天 / 成千上万道
+  { id: "question", start: 16.37, end: 24.0 },    // 开始问：能否把乘法变加法
+  { id: "compare", start: 24.0, end: 29.27 },     // 举个例子：加法轻松、乘法痛苦
+  { id: "arc", start: 29.27, end: 33.37 },        // 那么一个怎么变成另一个
+  { id: "title", start: 33.37, end: 35.25 },      // 我们来一探究竟
+] as const;
+
+type StageId = (typeof STAGES)[number]["id"];
+
+const XFADE = 0.45; // 舞台交叉淡入淡出秒数
+
 export const Chapter01Scene: React.FC = () => {
   const f = useCurrentFrame();
+  const t = f / F;
 
-  // 阶段进度：画面时间轴按 29s 设计，按旁白总长 35.25s 拉伸，使各阶段与字幕对齐。
-  const t = (f / F) * (29 / 35.25);
-  const introOp = Math.min(1, interpolate(t, [0, 0.6], [0, 1], { extrapolateRight: "clamp" }));
-  const resultOp = interpolate(t, [1.0, 1.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  /** 舞台可见度：在 start 附近淡入、end 附近淡出，中间为 1。 */
+  const stageOpacity = (id: StageId): number => {
+    const st = STAGES.find((s) => s.id === id)!;
+    const inOp = interpolate(t, [st.start, st.start + XFADE], [0, 1], {
+      extrapolateLeft: "clamp", extrapolateRight: "clamp",
+    });
+    const outOp = interpolate(t, [st.end - XFADE, st.end], [1, 0], {
+      extrapolateLeft: "clamp", extrapolateRight: "clamp",
+    });
+    return Math.min(inOp, outOp);
+  };
 
-  // 1614 手算阶段：5s 起
-  const handOp = interpolate(t, [5, 5.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const handFade = interpolate(t, [10.5, 11.5], [1, 0.16], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const hour = Math.min(4.4, Math.max(0, (t - 5) / 5.5 * 4.4));
-  const clockAngle = hour / 12 * 360;
-
-  // 纸堆阶段：10.5s 起，N 计数
-  const paperOp = interpolate(t, [10.5, 11.3], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const paperFade = interpolate(t, [14, 15], [1, 0.14], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const N = Math.round(Math.min(10000, Math.max(0, (t - 10.5) / 3.5 * 10000 / 100) * 100));
-
-  // 问号阶段：14s 起
-  const qOp = interpolate(t, [14, 14.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const qFade = interpolate(t, [18, 19], [1, 0.16], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-
-  // 分屏对比：18s 起
-  const splitOp = interpolate(t, [18, 18.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const splitFade = interpolate(t, [23.5, 24.5], [1, 0.16], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const addP = interpolate(t, [18.5, 20], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const mulP = interpolate(t, [19, 22.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-
-  // ×→+ 弧线：23.5s 起
-  const arcOp = interpolate(t, [23.5, 24.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const arcP = interpolate(t, [24, 25.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const plusOp = interpolate(t, [25.2, 25.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const arcFade = interpolate(t, [26.5, 27.2], [1, 0.16], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-
-  // 标题：26.5s 起；标题出现时把此前所有阶段清场，避免残留元素堆在标题后面
-  const titleOp = interpolate(t, [26.5, 27.3], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const cleanup = interpolate(t, [26.3, 27.3], [1, 0.05], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-
-  const partials = [290352, 48392, 193568, 435528, 338744];
-  const rightEdge = 1180;
-  const topY = 350;
-  const lineH = 78;
-  const underlineY = topY + 2 * lineH + 6;
+  const stageT = (id: StageId) => {
+    const st = STAGES.find((s) => s.id === id)!;
+    return Math.max(0, t - st.start);
+  };
 
   return (
     <AbsoluteFill>
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        {/* ---- 阶段 1：现代乘法（保留在背景） ---- */}
-        <g opacity={introOp * 0.5 * handFade * cleanup}>
-          <text x={300} y={330} fill={MATH_PALETTE.text} fontSize={64} textAnchor="middle" fontFamily="DejaVu Serif, serif">48,392 × 79,416</text>
+        {/* ===== 舞台 1：现代乘法，中心直接得到答案（0–7.09s） ===== */}
+        <g opacity={stageOpacity("modern")}>
+          <ModernStage t={stageT("modern")} />
         </g>
 
-        {/* ---- 阶段 2：1614 手算竖式（参考原视频 7-16s） ---- */}
-        <g opacity={handOp * handFade * cleanup}>
-          {/* 年份 + 计时 + 时钟 */}
-          <text x={1780} y={130} fill={MATH_PALETTE.amber} fontSize={44} textAnchor="end" fontFamily="DejaVu Serif, serif">1614</text>
-          <text x={140} y={130} fill={MATH_PALETTE.amber} fontSize={40} fontFamily="DejaVu Serif, serif">t ≈ {hour.toFixed(1)} h</text>
-          <g transform="translate(1740 250)" stroke="#b7bcc6" fill="none">
-            <circle r={70} strokeWidth={3} />
-            {Array.from({ length: 12 }).map((_, i) => {
-              const a = i / 12 * Math.PI * 2;
-              return <line key={i} x1={Math.sin(a) * 56} y1={-Math.cos(a) * 56} x2={Math.sin(a) * 66} y2={-Math.cos(a) * 66} strokeWidth={2} />;
-            })}
-            <line x1={0} y1={0} x2={Math.sin(clockAngle * Math.PI / 180) * 48} y2={-Math.cos(clockAngle * Math.PI / 180) * 48} strokeWidth={4} strokeLinecap="round" />
-          </g>
-          {/* 幽灵余像：之前算过的乘法堆叠（半透明斜体） */}
-          {Array.from({ length: 5 }).map((_, i) => (
-            <g key={i} opacity={0.06 + i * 0.015} transform={`translate(${140 + i * 22} ${120 + i * 10})`}>
-              <text fill={MATH_PALETTE.muted} fontSize={22} fontStyle="italic" fontFamily="DejaVu Serif, serif">{`${(i + 1) * 3720} × 8,450`}</text>
-              <text y={40} fill={MATH_PALETTE.muted} fontSize={22} fontStyle="italic" fontFamily="DejaVu Serif, serif">{((i + 1) * 31434000).toLocaleString("en-US")}</text>
-            </g>
-          ))}
-          {/* 乘数/被乘数（右对齐） */}
-          <text x={rightEdge} y={topY} fill={MATH_PALETTE.text} fontSize={56} textAnchor="end" fontFamily="DejaVu Serif, serif">48,392</text>
-          <text x={rightEdge} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={56} textAnchor="end" fontFamily="DejaVu Serif, serif">79,416</text>
-          <text x={rightEdge - 400} y={topY + lineH} fill={MATH_PALETTE.cyan} fontSize={56} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
-          <line x1={rightEdge - 430} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
-          {/* 逐行部分积 */}
-          {partials.map((v, i) => {
-            const op = interpolate(t, [5.6 + i * 0.7, 6.2 + i * 0.7], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-            return (
-              <text key={i} x={rightEdge - i * 28} y={underlineY + lineH * (i + 1)} fill={MATH_PALETTE.text} fontSize={44} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={op}>
-                {v.toLocaleString("en-US")}
-              </text>
-            );
-          })}
-          <line x1={rightEdge - 430} y1={underlineY + lineH * (partials.length + 1) + 4} x2={rightEdge + 10} y2={underlineY + lineH * (partials.length + 1) + 4} stroke={MATH_PALETTE.muted} strokeWidth={3} opacity={interpolate(t, [9.2, 9.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
-          <text x={rightEdge} y={underlineY + lineH * (partials.length + 2) + 4} fill={MATH_PALETTE.amber} fontSize={56} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={interpolate(t, [9.8, 10.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>
-            3,843,099,072
-          </text>
+        {/* ===== 舞台 2：1614 手算竖式（7.09–16.37s） ===== */}
+        <g opacity={stageOpacity("manual")}>
+          <ManualStage t={stageT("manual")} />
         </g>
 
-        {/* ---- 阶段 3：纸堆 + N 计数（保留在背景） ---- */}
-        <g opacity={paperOp * paperFade * cleanup}>
-          {Array.from({ length: Math.min(14, Math.floor((t - 10.5) * 4)) }).map((_, i) => (
-            <rect key={i} x={1500 + (i % 3) * 6} y={880 - i * 18} width={240} height={14} rx={2}
-              fill="rgba(248,250,252,0.06)" stroke="rgba(248,250,252,0.22)" strokeWidth={1} />
-          ))}
-          <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif">N = {N.toLocaleString("en-US")}</text>
+        {/* ===== 舞台 3：问号（16.37–24s） ===== */}
+        <g opacity={stageOpacity("question")}>
+          <QuestionStage t={stageT("question")} />
         </g>
 
-        {/* ---- 阶段 4：问号 + 乘法→加法（保留） ---- */}
-        <g opacity={qOp * qFade * cleanup}>
-          <text x={960} y={420} fill={MATH_PALETTE.amber} fontSize={110} textAnchor="middle" fontFamily="DejaVu Serif, serif">?</text>
-          <text x={960} y={520} fill={MATH_PALETTE.text} fontSize={46} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
-            乘法 <tspan fill={MATH_PALETTE.amber}>→</tspan> 加法？
-          </text>
+        {/* ===== 舞台 4：加法 vs 乘法分屏（24–29.27s） ===== */}
+        <g opacity={stageOpacity("compare")}>
+          <CompareStage t={stageT("compare")} />
         </g>
 
-        {/* ---- 阶段 5：分屏对比（保留） ---- */}
-        <g opacity={splitOp * splitFade * cleanup}>
-          <line x1={960} y1={560} x2={960} y2={820} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />
-          <text x={480} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
-          <text x={1440} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
-          <rect x={300} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-          <rect x={300} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
-          <rect x={1260} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-          <rect x={1260} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
+        {/* ===== 舞台 5：×→+ 手绘弧线（29.27–33.37s） ===== */}
+        <g opacity={stageOpacity("arc")}>
+          <ArcStage t={stageT("arc")} />
         </g>
 
-        {/* ---- 阶段 6：×→+ 手绘弧线（保留） ---- */}
-        <g opacity={arcOp * arcFade * cleanup}>
-          <text x={760} y={520} fill="#f0523a" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>
-          <path d={`M 830 520 Q 960 380 1090 520`} fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
-            strokeDasharray={420} strokeDashoffset={420 * (1 - arcP)} opacity={arcP} />
-          <text x={960} y={380} fill={MATH_PALETTE.amber} fontSize={60} textAnchor="middle" fontFamily="DejaVu Serif, serif" opacity={interpolate(t, [25, 25.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>?</text>
-          <text x={1160} y={520} fill="#8fd66f" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={plusOp}>+</text>
-        </g>
-
-        {/* ---- 阶段 7：标题 ---- */}
-        <g opacity={titleOp}>
-          <text x={960} y={540} fill={MATH_PALETTE.text} fontSize={96} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif" letterSpacing="0.12em" style={{ filter: "drop-shadow(0 0 30px rgba(56,189,248,0.5))" }}>
+        {/* ===== 舞台 6：标题（33.37–35.25s） ===== */}
+        <g opacity={stageOpacity("title")}>
+          <text x={960} y={540} fill={MATH_PALETTE.text} fontSize={96} textAnchor="middle"
+            fontFamily="Noto Sans CJK SC, sans-serif" letterSpacing="0.12em"
+            style={{ filter: "drop-shadow(0 0 30px rgba(56,189,248,0.5))" }}>
             对数的故事
           </text>
         </g>
       </svg>
     </AbsoluteFill>
+  );
+};
+
+/** 舞台 1：中心乘法，结果"唰"地跳出。 */
+const ModernStage: React.FC<{ t: number }> = ({ t }) => {
+  const writeOp = interpolate(t, [0.2, 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const resultP = interpolate(t, [1.4, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <g>
+      <text x={960} y={480} fill={MATH_PALETTE.text} fontSize={96} textAnchor="middle"
+        fontFamily="DejaVu Serif, serif" opacity={writeOp}
+        style={{ filter: "drop-shadow(0 0 18px rgba(255,255,255,0.25))" }}>
+        372 × 845
+      </text>
+      <g opacity={resultP} transform={`translate(${(1 - resultP) * 40} 0)`}>
+        <text x={960} y={620} fill={MATH_PALETTE.green} fontSize={110} textAnchor="middle"
+          fontFamily="DejaVu Serif, serif"
+          style={{ filter: "drop-shadow(0 0 24px rgba(134,239,172,0.35))" }}>
+          = 314,340
+        </text>
+      </g>
+    </g>
+  );
+};
+
+/** 舞台 2：1614 年手算竖式（372×845），时钟、t≈xh、逐行部分积、幽灵余像、N。 */
+const ManualStage: React.FC<{ t: number }> = ({ t }) => {
+  const hour = Math.min(4.4, Math.max(0, t / 7.5 * 4.4));
+  const clockAngle = hour / 12 * 360;
+  const partials = [1860, 1488, 2976]; // 372×5, 372×4, 372×8（逐位错位）
+  const rightEdge = 1180;
+  const topY = 350;
+  const lineH = 82;
+  const underlineY = topY + 2 * lineH + 6;
+
+  return (
+    <g>
+      <text x={1780} y={130} fill={MATH_PALETTE.amber} fontSize={44} textAnchor="end" fontFamily="DejaVu Serif, serif">1614</text>
+      <text x={140} y={130} fill={MATH_PALETTE.amber} fontSize={40} fontFamily="DejaVu Serif, serif">t ≈ {hour.toFixed(1)} h</text>
+      <g transform="translate(1740 250)" stroke="#b7bcc6" fill="none">
+        <circle r={70} strokeWidth={3} />
+        {Array.from({ length: 12 }).map((_, i) => {
+          const a = i / 12 * Math.PI * 2;
+          return <line key={i} x1={Math.sin(a) * 56} y1={-Math.cos(a) * 56} x2={Math.sin(a) * 66} y2={-Math.cos(a) * 66} strokeWidth={2} />;
+        })}
+        <line x1={0} y1={0} x2={Math.sin(clockAngle * Math.PI / 180) * 48} y2={-Math.cos(clockAngle * Math.PI / 180) * 48} strokeWidth={4} strokeLinecap="round" />
+      </g>
+      {/* 幽灵余像：之前算过的乘法堆叠 */}
+      {Array.from({ length: 5 }).map((_, i) => (
+        <g key={i} opacity={0.06 + i * 0.015} transform={`translate(${140 + i * 22} ${120 + i * 10})`}>
+          <text fill={MATH_PALETTE.muted} fontSize={22} fontStyle="italic" fontFamily="DejaVu Serif, serif">{`${(i + 1) * 372} × 845`}</text>
+          <text y={40} fill={MATH_PALETTE.muted} fontSize={22} fontStyle="italic" fontFamily="DejaVu Serif, serif">{((i + 1) * 314340).toLocaleString("en-US")}</text>
+        </g>
+      ))}
+      {/* 竖式 */}
+      <text x={rightEdge} y={topY} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
+      <text x={rightEdge} y={topY + lineH} fill={MATH_PALETTE.text} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
+      <text x={rightEdge - 340} y={topY + lineH} fill={MATH_PALETTE.cyan} fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
+      <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
+      {partials.map((v, i) => {
+        const op = interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+        return (
+          <text key={i} x={rightEdge - i * 36} y={underlineY + lineH * (i + 1)} fill={MATH_PALETTE.text}
+            fontSize={52} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={op}>
+            {v.toLocaleString("en-US")}
+          </text>
+        );
+      })}
+      <line x1={rightEdge - 380} y1={underlineY + lineH * (partials.length + 1) + 4} x2={rightEdge + 10}
+        y2={underlineY + lineH * (partials.length + 1) + 4} stroke={MATH_PALETTE.muted} strokeWidth={3}
+        opacity={interpolate(t, [4.2, 4.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+      <text x={rightEdge} y={underlineY + lineH * (partials.length + 2) + 4} fill={MATH_PALETTE.amber}
+        fontSize={64} textAnchor="end" fontFamily="DejaVu Serif, serif"
+        opacity={interpolate(t, [4.8, 5.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>
+        314,340
+      </text>
+      {/* N 计数：成千上万道 */}
+      <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif">
+        N = {Math.round(Math.min(10000, Math.max(0, (t - 4) / 3.5 * 100)) * 100).toLocaleString("en-US")}
+      </text>
+    </g>
+  );
+};
+
+const QuestionStage: React.FC<{ t: number }> = ({ t }) => {
+  const op = interpolate(t, [0.4, 1.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <g opacity={op}>
+      <text x={960} y={420} fill={MATH_PALETTE.amber} fontSize={110} textAnchor="middle" fontFamily="DejaVu Serif, serif">?</text>
+      <text x={960} y={520} fill={MATH_PALETTE.text} fontSize={46} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
+        乘法 <tspan fill={MATH_PALETTE.amber}>→</tspan> 加法？
+      </text>
+    </g>
+  );
+};
+
+const CompareStage: React.FC<{ t: number }> = ({ t }) => {
+  const op = interpolate(t, [0.3, 1.1], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const addP = interpolate(t, [0.8, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const mulP = interpolate(t, [1.2, 4.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <g opacity={op}>
+      <line x1={960} y1={560} x2={960} y2={820} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />
+      <text x={480} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
+      <text x={1440} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
+      <rect x={300} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
+      <rect x={300} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
+      <rect x={1260} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
+      <rect x={1260} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
+    </g>
+  );
+};
+
+const ArcStage: React.FC<{ t: number }> = ({ t }) => {
+  const op = interpolate(t, [0.3, 1.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const arcP = interpolate(t, [0.6, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const plusOp = interpolate(t, [2.0, 2.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  return (
+    <g opacity={op}>
+      <text x={760} y={520} fill="#f0523a" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>
+      <path d="M 830 520 Q 960 380 1090 520" fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
+        strokeDasharray={420} strokeDashoffset={420 * (1 - arcP)} opacity={arcP} />
+      <text x={960} y={380} fill={MATH_PALETTE.amber} fontSize={60} textAnchor="middle" fontFamily="DejaVu Serif, serif"
+        opacity={interpolate(t, [1.6, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>?</text>
+      <text x={1160} y={520} fill="#8fd66f" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={plusOp}>+</text>
+    </g>
   );
 };
