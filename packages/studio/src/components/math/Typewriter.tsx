@@ -9,27 +9,27 @@ export type TypewriterProps = {
   text: string;
   /** 打字进度 0..1（外部按音频/设计时间计算） */
   progress: number;
-  /** 光标样式：block=下一个字符位色块，line=覆盖式竖线，none=无 */
+  /** 光标样式：block=色块，line=竖线，none=无 */
   cursor?: CursorStyle;
   /** 光标颜色 */
   cursorColor?: string;
-  /** 光标是否闪烁（Hz），0 为不闪 */
+  /** 光标是否闪烁（Hz），0 为不闪；打字期间始终常亮 */
   blinkHz?: number;
-  /** 当前时间（秒），用于闪烁相位 */
+  /** 当前时间（秒），用于闪烁相位与拖尾衰减 */
   timeSec?: number;
-  /** 拖尾字符数（0 表示关闭） */
-  trailLength?: number;
-  /** 拖尾颜色（渐变目标色） */
-  trailColor?: string;
-  /** 打字结束时刻（秒）；打字完成后拖尾在此后 trailFadeSec 内淡出 */
+  /** Zed 式光标拖尾开关（4 角弹簧形变，非文字辉光） */
+  cursorTrail?: boolean;
+  /** 拖尾长度（以字符槽位为单位），默认 1.6 */
+  trailSlots?: number;
+  /** 打字结束时刻（秒），用于拖尾回弹与光标消失 */
   typeEndSec?: number;
-  /** 打字完成后拖尾淡出时长（秒），默认 0.4 */
+  /** 打字结束后拖尾回弹时长（秒），默认 0.2 */
   trailFadeSec?: number;
   /** 正常文字颜色 */
   textColor?: string;
   /** 字号（px） */
   fontSize?: number;
-  /** 后半段答案（在打字完成后跳出，可选） */
+  /** 后半段答案 */
   result?: string;
   resultColor?: string;
   resultFontSize?: number;
@@ -38,12 +38,17 @@ export type TypewriterProps = {
 };
 
 /**
- * 可配置打字机组件：
+ * Zed `cursor_animation.rs` 的 4 角弹簧系数 [1.0, 0.9, 0.5, 0.3]：
+ * 移动时领先角先到位、落后角慢慢追上，光标矩形被拉成四边形尾巴，停下后弹回。
+ */
+const RANK_TRAIL_FACTORS = [1.0, 0.9, 0.5, 0.3];
+const SLOT_RATIO = 0.62; // DejaVu Sans Mono 近似字宽/em
+
+/**
+ * 参数化打字机组件：
+ * - 等宽槽位排布（参考 video-shotcraft）：打字过程左缘锚定、整体居中不漂移
+ * - Zed 式光标拖尾：光标 4 角按不同滞后量形成水平拉长的四边形，打完回弹
  * - 光标形状（block/line/none）与颜色均可配
- * - 拖尾：最近打出的 trailLength 个字符按时间/位置渐变到 trailColor（余晖感）
- * - 未打字符用透明占位，整体宽度稳定、居中不漂移
- *
- * 使用 HTML span（SVG tspan 不支持 CSS background，故方块光标必须走 HTML）。
  */
 export const Typewriter: React.FC<TypewriterProps> = ({
   text,
@@ -52,98 +57,105 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   cursorColor = MATH_PALETTE.emerald,
   blinkHz = 0,
   timeSec = 0,
-  trailLength = 0,
-  trailColor = MATH_PALETTE.emerald,
+  cursorTrail = true,
+  trailSlots = 1.6,
   typeEndSec,
-  trailFadeSec = 0.4,
+  trailFadeSec = 0.2,
   textColor = MATH_PALETTE.text,
   fontSize = 96,
   result,
   resultColor = MATH_PALETTE.amber,
   resultFontSize,
   resultOpacity = 1,
-  fontFamily = "DejaVu Serif, serif",
+  fontFamily = "DejaVu Sans Mono, monospace",
 }) => {
   const chars = text.split("");
-  const typed = Math.floor(interpolate(progress, [0, 1], [0, chars.length], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  }));
-  const blinkOpacity = blinkHz > 0
-    ? (Math.floor(timeSec * blinkHz) % 2 === 0 ? 1 : 0.15)
-    : 1;
-  const showCursor = typed < chars.length && cursor !== "none";
-  // 打字完成后拖尾随时间衰减，避免光标消失后余晖永久定格
-  const trailFade = typeEndSec === undefined
-    ? 1
+  const rawTyped = interpolate(progress, [0, 1], [0, chars.length], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+  const typed = Math.floor(rawTyped);
+  const afterEnd = typeEndSec !== undefined && timeSec >= typeEndSec;
+  const showCursor = typed < chars.length && cursor !== "none" && !afterEnd;
+
+  // 拖尾强度：打字中=1；打完后在 trailFadeSec 内回弹到 0
+  const trailEnergy = !cursorTrail ? 0
+    : typeEndSec === undefined ? 1
     : interpolate(timeSec, [typeEndSec, typeEndSec + trailFadeSec], [1, 0], {
         extrapolateLeft: "clamp", extrapolateRight: "clamp",
       });
 
-  return (
-    <span
-      style={{
-        fontSize,
-        fontFamily,
-        whiteSpace: "pre",
-        lineHeight: 1.2,
-      }}
-    >
-      {chars.map((ch, i) => {
-        const isTyped = i < typed;
-        const isCursorPos = showCursor && i === typed;
-        // 拖尾：距当前打字位置越近，越偏向 trailColor（0=最亮/最新，1=最旧）
-        const trailIdx = typed - 1 - i; // 0=刚打出
-        const trailWeight = trailLength > 0 && isTyped && trailIdx < trailLength
-          ? (1 - trailIdx / trailLength) * trailFade
-          : 0;
+  const blinkOpacity = blinkHz > 0 && afterEnd
+    ? (Math.floor(timeSec * blinkHz) % 2 === 0 ? 1 : 0.15)
+    : 1;
 
-        return (
+  const slotW = fontSize * SLOT_RATIO;
+  const resultFontSizeActual = resultFontSize ?? fontSize * 1.14;
+  const resultSlotW = resultFontSizeActual * SLOT_RATIO;
+  const fullWidth = chars.length * slotW + (result ? result.length * resultSlotW : 0);
+  const left = (1920 - fullWidth) / 2;
+  const topBaseline = fontSize * 0.22; // 与文字字形顶部对齐
+  const boxH = fontSize * 0.78;        // 字形高度
+  const boxW = cursor === "line" ? Math.max(4, fontSize * 0.05) : slotW * 0.92;
+
+  // 光标目标左上角（当前待打字符槽位）
+  const targetX = left + typed * slotW + (slotW - boxW) / 2;
+
+  // Zed 4 角滞后：系数越大=动画越慢=落后越多；领先角(右)用更小系数，落后角(左)用更大系数
+  const [slowest, slow, fast, fastest] = RANK_TRAIL_FACTORS;
+  const lag = (rank: number) => rank * trailSlots * slotW * trailEnergy;
+  const xTL = targetX - lag(slowest); // 左上角落后最多 → 拖出尾巴
+  const xBL = targetX - lag(slow);
+  const xTR = targetX + boxW - lag(fastest); // 右上角最先到位
+  const xBR = targetX + boxW - lag(fast);
+
+  return (
+    <div style={{ position: "relative", width: 1920, height: fontSize * 1.5 }}>
+      {/* Zed 式光标拖尾四边形，置于文字下层，避免盖住字符 */}
+      {showCursor && (
+        <svg
+          width={1920}
+          height={fontSize * 1.5}
+          viewBox={`0 0 1920 ${fontSize * 1.5}`}
+          style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: blinkOpacity }}
+        >
+          <polygon
+            points={`${xTL},${topBaseline} ${xTR},${topBaseline} ${xBR},${topBaseline + boxH} ${xBL},${topBaseline + boxH}`}
+            fill={cursorColor}
+            fillOpacity={0.72}
+          />
+        </svg>
+      )}
+      {/* 已打/未打字符 + 答案，固定在等宽槽位 */}
+      <div style={{ position: "absolute", left, top: 0, height: fontSize * 1.5, fontFamily, whiteSpace: "pre" }}>
+        {chars.map((ch, i) => (
           <span
             key={i}
             style={{
-              position: "relative",
-              color: isTyped ? textColor : "transparent",
-              // 拖尾用 textShadow 做余晖叠加，不改文字本身的字色（避免字形发虚）
-              textShadow: trailWeight > 0
-                ? `0 0 ${10 + 18 * trailWeight}px ${trailColor}, 0 0 ${4 + 8 * trailWeight}px ${trailColor}`
-                : undefined,
-              background: isCursorPos && cursor === "block"
-                ? cursorColor
-                : "transparent",
-              borderRadius: isCursorPos && cursor === "block" ? 4 : 0,
-              opacity: trailWeight > 0 ? 0.78 + 0.22 * (1 - trailWeight) : 1,
+              display: "inline-block",
+              width: slotW,
+              textAlign: "center",
+              fontSize,
+              color: i < typed ? textColor : "transparent",
             }}
           >
             {ch}
-            {isCursorPos && cursor === "line" && (
-              <span
-                style={{
-                  position: "absolute",
-                  left: 0,
-                  top: "0.12em",
-                  height: "0.86em",
-                  width: Math.max(3, fontSize * 0.045),
-                  background: cursorColor,
-                  opacity: blinkOpacity,
-                }}
-              />
-            )}
           </span>
-        );
-      })}
-      {result && (
-        <span
-          style={{
-            color: resultColor,
-            fontSize: resultFontSize ?? fontSize * 1.14,
-            opacity: resultOpacity,
-            textShadow: `0 0 26px rgba(245,158,11,0.4)`,
-          }}
-        >
-          {result}
-        </span>
-      )}
-    </span>
+        ))}
+        {result && (
+          <span
+            style={{
+              display: "inline-block",
+              fontSize: resultFontSizeActual,
+              color: resultColor,
+              opacity: resultOpacity,
+              textShadow: "0 0 26px rgba(245,158,11,0.4)",
+              verticalAlign: "baseline",
+            }}
+          >
+            {result}
+          </span>
+        )}
+      </div>
+    </div>
   );
 };

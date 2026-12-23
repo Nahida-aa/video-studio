@@ -5,7 +5,7 @@ import { CursorStyle, Typewriter } from "../../components/math/Typewriter";
 
 /**
  * 打字效果对照镜：同一个 Typewriter 组件，只换参数。
- * 用于人工选定 光标样式/颜色、拖尾长度/颜色、打字节奏。
+ * 光标拖尾按 Zed cursor_animation 的 4 角弹簧形变实现（非文字辉光）。
  */
 const TYPE_TEXT = "372 × 845 = ";
 const RESULT_TEXT = "314,340";
@@ -19,35 +19,35 @@ type Demo = {
   cursor: CursorStyle;
   cursorColor: string;
   blinkHz: number;
-  trailLength: number;
-  trailColor: string;
+  cursorTrail: boolean;
+  trailSlots: number;
   paced: boolean;
 };
 
 const DEMOS: Demo[] = [
   {
-    label: "A · 方块光标（emerald）+ 拖尾 4 字",
-    note: "video-shotcraft 方块光标 + 余晖拖尾；不闪烁、不占额外宽度",
+    label: "A · 方块光标（emerald）+ Zed 拖尾 1.6 槽",
+    note: "4 角弹簧形变，打字时拉出尾巴、停后回弹；不闪烁",
     cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
-    trailLength: 4, trailColor: MATH_PALETTE.emerald, paced: false,
+    cursorTrail: true, trailSlots: 1.6, paced: false,
   },
   {
-    label: "B · 竖线光标（emerald）+ 拖尾 4 字",
-    note: "覆盖式竖线（不占宽度）+ 2Hz 闪烁 + 余晖拖尾",
+    label: "B · 竖线光标（emerald）+ Zed 拖尾 1.6 槽",
+    note: "竖线同样有弹簧拖尾；打字时常亮，完稿 2Hz 闪烁",
     cursor: "line", cursorColor: MATH_PALETTE.emerald, blinkHz: 2,
-    trailLength: 4, trailColor: MATH_PALETTE.emerald, paced: false,
+    cursorTrail: true, trailSlots: 1.6, paced: false,
   },
   {
-    label: "C · 方块光标（amber）+ 拖尾 6 字（长余晖）",
+    label: "C · 方块光标（amber）+ 长拖尾 3 槽",
     note: "只改颜色与拖尾长度参数，验证参数化效果",
     cursor: "block", cursorColor: MATH_PALETTE.amber, blinkHz: 0,
-    trailLength: 6, trailColor: MATH_PALETTE.amber, paced: false,
+    cursorTrail: true, trailSlots: 3, paced: false,
   },
   {
-    label: "D · 方块光标 + 变速节奏 + 拖尾 4 字",
-    note: "参考 typewriter-video：数字快、运算符慢，拖尾 emerald",
+    label: "D · 方块光标 + 无拖尾（对照）",
+    note: "cursorTrail=false，用来对比有无拖尾的差异",
     cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
-    trailLength: 4, trailColor: MATH_PALETTE.emerald, paced: true,
+    cursorTrail: false, trailSlots: 0, paced: false,
   },
 ];
 
@@ -101,10 +101,10 @@ const DemoRow: React.FC<{ demo: Demo; idx: number; localT: number }> = ({
           cursorColor={demo.cursorColor}
           blinkHz={demo.blinkHz}
           timeSec={localT}
-          trailLength={demo.trailLength}
-          trailColor={demo.trailColor}
+          cursorTrail={demo.cursorTrail}
+          trailSlots={demo.trailSlots}
           typeEndSec={1.234}
-          trailFadeSec={0.45}
+          trailFadeSec={0.2}
           fontSize={72}
           result={RESULT_TEXT}
           resultColor={MATH_PALETTE.amber}
