@@ -21,6 +21,10 @@ export type TypewriterProps = {
   trailLength?: number;
   /** 拖尾颜色（渐变目标色） */
   trailColor?: string;
+  /** 打字结束时刻（秒）；打字完成后拖尾在此后 trailFadeSec 内淡出 */
+  typeEndSec?: number;
+  /** 打字完成后拖尾淡出时长（秒），默认 0.4 */
+  trailFadeSec?: number;
   /** 正常文字颜色 */
   textColor?: string;
   /** 字号（px） */
@@ -50,6 +54,8 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   timeSec = 0,
   trailLength = 0,
   trailColor = MATH_PALETTE.emerald,
+  typeEndSec,
+  trailFadeSec = 0.4,
   textColor = MATH_PALETTE.text,
   fontSize = 96,
   result,
@@ -67,6 +73,12 @@ export const Typewriter: React.FC<TypewriterProps> = ({
     ? (Math.floor(timeSec * blinkHz) % 2 === 0 ? 1 : 0.15)
     : 1;
   const showCursor = typed < chars.length && cursor !== "none";
+  // 打字完成后拖尾随时间衰减，避免光标消失后余晖永久定格
+  const trailFade = typeEndSec === undefined
+    ? 1
+    : interpolate(timeSec, [typeEndSec, typeEndSec + trailFadeSec], [1, 0], {
+        extrapolateLeft: "clamp", extrapolateRight: "clamp",
+      });
 
   return (
     <span
@@ -83,7 +95,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
         // 拖尾：距当前打字位置越近，越偏向 trailColor（0=最亮/最新，1=最旧）
         const trailIdx = typed - 1 - i; // 0=刚打出
         const trailWeight = trailLength > 0 && isTyped && trailIdx < trailLength
-          ? 1 - trailIdx / trailLength
+          ? (1 - trailIdx / trailLength) * trailFade
           : 0;
 
         return (
