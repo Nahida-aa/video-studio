@@ -138,15 +138,19 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   // Zed 模式：retarget 中 horizontal_jump = 槽位位移 / 光标宽度
   // - block（宽 ~0.92 槽）跳 1 字符 → jump ≈ 1.1，短跳 base=0.05s
   // - line（宽 ~3px）跳 1 字符 → jump ≈ 15，长跳 base=0.125s
-  // 领先角（右侧）leading_alignment > 0.5 → snap 0.02s；落后角依次为 base * [1.0, 0.9, 0.5, 0.3]
+  // Zed 的 RELATIVE_POSITIONS 顺序为 [TL, TR, BR, BL]。
+  // 纯水平右移时，direction_alignment 使 TR、BR 两个右侧角都满足
+  // leading_alignment > 0.5 → 一起 snap 到 0.02s（右边缘保持竖直），
+  // 只有左边缘 TL、BL 落后，形成向左拖出的斜边（见 Zed 的
+  // long_movement_ranks_leading_corners_ahead_of_trailing_corners 与
+  // diagonal_bar_jump_keeps_dimensionally_leading_edge_together 测试）。
   const isLongJump = cursor === "line";
   const baseLen = (isLongJump ? ZED_LONG_ANIMATION : 0.05) * trailStrength;
-  // 角顺序遵循 Zed 的 ranks：左边缘为 trailing（rank 0、1），右边缘为 leading（rank 2、3→snap）
   const cornerLen = [
     baseLen * ZED_RANK_FACTORS[0], // TL 最慢
     ZED_SNAP_ANIMATION,            // TR 领先角 snap
-    baseLen * ZED_RANK_FACTORS[2], // BR
-    baseLen * ZED_RANK_FACTORS[1], // BL
+    ZED_SNAP_ANIMATION,            // BR 领先角 snap（右边缘竖直）
+    baseLen * ZED_RANK_FACTORS[1], // BL 次慢
   ];
 
   const lag = [0, 0, 0, 0];
