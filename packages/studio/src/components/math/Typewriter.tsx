@@ -104,8 +104,9 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   const resultSlotW = resultFontSizeActual * SLOT_RATIO;
   const fullWidth = chars.length * slotW + (result ? result.length * resultSlotW : 0);
   const left = (1920 - fullWidth) / 2;
-  const topBaseline = fontSize * 0.22;
-  const boxH = fontSize * 0.78;
+  // 与 DejaVu Sans Mono 数字字形对齐（lineHeight:1 + verticalAlign:top 时字形约在 0.11em..0.86em）
+  const topBaseline = fontSize * 0.09;
+  const boxH = fontSize * 0.80;
   const boxW = cursor === "line" ? Math.max(4, fontSize * 0.05) : slotW * 0.92;
   const targetX = left + typed * slotW + (slotW - boxW) / 2;
 
@@ -193,7 +194,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
         )}
       </svg>
       {/* 已打/未打字符 + 答案，固定在等宽槽位 */}
-      <div style={{ position: "absolute", left, top: 0, height: fontSize * 1.5, fontFamily, whiteSpace: "pre" }}>
+      <div style={{ position: "absolute", left, top: 0, height: fontSize * 1.5, lineHeight: 1, fontFamily, whiteSpace: "pre" }}>
         {chars.map((ch, i) => (
           <span
             key={i}
@@ -202,6 +203,8 @@ export const Typewriter: React.FC<TypewriterProps> = ({
               width: slotW,
               textAlign: "center",
               fontSize,
+              lineHeight: 1,
+              verticalAlign: "top",
               color: i < typed ? textColor : "transparent",
             }}
           >
