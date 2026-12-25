@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { MATH_PALETTE, MathGrid } from "../../components/math/MathGrid";
+import { Typewriter } from "../../components/math/Typewriter";
 
 const F = 30;
 const at = (sec: number) => sec * F;
@@ -47,12 +48,12 @@ export const Chapter01Scene: React.FC = () => {
   return (
     <AbsoluteFill>
       <MathGrid showGrid={false} />
-      <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        {/* ===== 舞台 1：现代乘法，中心直接得到答案（0–7.09s） ===== */}
-        <g opacity={stageOpacity("modern")}>
-          <ModernStage t={stageT("modern")} />
-        </g>
+      {/* ===== 舞台 1：现代乘法，中心直接得到答案（0–7.09s） ===== */}
+      <div style={{ position: "absolute", inset: 0, opacity: stageOpacity("modern") }}>
+        <ModernStage t={stageT("modern")} />
+      </div>
 
+      <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
         {/* ===== 舞台 2：1614 手算竖式（7.09–16.37s） ===== */}
         <g opacity={stageOpacity("manual")}>
           <ManualStage t={stageT("manual")} />
@@ -99,36 +100,43 @@ const TYPE_START = 0.2;
 const TYPE_END = 1.234;
 
 const ModernStage: React.FC<{ t: number }> = ({ t }) => {
-  const typed = Math.floor(
-    interpolate(t, [TYPE_START, TYPE_END], [0, TYPE_TEXT.length], {
-      extrapolateLeft: "clamp", extrapolateRight: "clamp",
-    }),
-  );
   const resultP = interpolate(t, [RESULT_AT, RESULT_AT + 0.22], [0, 1], {
     extrapolateLeft: "clamp", extrapolateRight: "clamp",
   });
+  const progress = interpolate(t, [TYPE_START, TYPE_END], [0, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
   return (
-    <g>
-      {/* 整条算式居中：未打出的字符用透明占位保持宽度稳定，答案作为 tspan 唰地跳出 */}
-      <text x={960} y={540} textAnchor="middle" fontSize={96}
-        fontFamily="DejaVu Serif, serif"
-        style={{ filter: "drop-shadow(0 0 18px rgba(255,255,255,0.25))" }}>
-        {TYPE_TEXT.split("").map((ch, i) => (
-          <tspan key={i} fill={i < typed ? MATH_PALETTE.text : "transparent"}>{ch}</tspan>
-        ))}
-        {/* 打字光标：插入在已打字符之后、透明占位之前，宽度固定不影响居中；2Hz 闪烁，打完隐藏 */}
-        <tspan fill={MATH_PALETTE.text} fontSize={76}
-          opacity={typed < TYPE_TEXT.length && Math.floor(t * 2) % 2 === 0 ? 1 : 0}>|</tspan>
-        <tspan fill={MATH_PALETTE.amber} fontSize={110} opacity={resultP}
-          style={{ filter: "drop-shadow(0 0 26px rgba(245,158,11,0.4))" }}>
-          314,340
-        </tspan>
-      </text>
+    <div style={{ position: "absolute", inset: 0 }}>
+      {/* 整条算式居中：等宽槽位、rosewater 竖线光标 + Zed 长跳弹簧拖尾；答案在「答案立刻」跳出 */}
+      <div style={{ position: "absolute", left: 0, top: 540 - 96 * 1.2 / 2 }}>
+        <Typewriter
+          text={TYPE_TEXT}
+          progress={progress}
+          cursor="line"
+          cursorColor={MATH_PALETTE.rosewater}
+          blinkHz={2}
+          timeSec={t}
+          trailMode="zed"
+          trailStrength={1.0}
+          typeStartSec={TYPE_START}
+          typeEndSec={TYPE_END}
+          trailFadeSec={0.3}
+          fontSize={96}
+          fontFamily="DejaVu Serif, serif"
+          result="314,340"
+          resultColor={MATH_PALETTE.amber}
+          resultFontSize={110}
+          resultOpacity={resultP}
+        />
+      </div>
       {/* 左上角计时：答案出现时同步画出 */}
-      <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={44} fontFamily="DejaVu Serif, serif" opacity={resultP}>
-        t = 0.01s
-      </text>
-    </g>
+      <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
+        <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={44} fontFamily="DejaVu Serif, serif" opacity={resultP}>
+          t = 0.01s
+        </text>
+      </svg>
+    </div>
   );
 };
 
