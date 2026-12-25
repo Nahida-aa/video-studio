@@ -3,6 +3,7 @@ import { interpolate } from "remotion";
 import { MATH_PALETTE } from "./MathGrid";
 
 export type CursorStyle = "block" | "line" | "none";
+export type TrailMode = "smear" | "echo" | "none";
 
 export type TypewriterProps = {
   /** 要逐字打出的文本（不含后半段答案） */
@@ -17,13 +18,16 @@ export type TypewriterProps = {
   blinkHz?: number;
   /** 当前时间（秒），用于闪烁相位与拖尾衰减 */
   timeSec?: number;
-  /** Zed 式光标拖尾开关（4 角弹簧形变，非文字辉光） */
-  cursorTrail?: boolean;
-  /** 拖尾长度（以字符槽位为单位），默认 1.6 */
-  trailSlots?: number;
-  /** 打字结束时刻（秒），用于拖尾回弹与光标消失 */
+  /** 拖尾模式：smear=Zed 式光标四角弹簧形变；echo=光标位置残影渐隐；none=无 */
+  trailMode?: TrailMode;
+  /** 拖尾长度倍率：越大尾巴越明显 */
+  trailStrength?: number;
+  /** 残影层数（echo 模式），默认 5 */
+  echoCount?: number;
+  /** 打字开始/结束时刻（秒），用于推导每次击键时刻与拖尾回弹 */
+  typeStartSec?: number;
   typeEndSec?: number;
-  /** 打字结束后拖尾回弹时长（秒），默认 0.2 */
+  /** 打字结束后拖尾回弹时长（秒），默认 0.3 */
   trailFadeSec?: number;
   /** 正常文字颜色 */
   textColor?: string;
@@ -38,16 +42,23 @@ export type TypewriterProps = {
 };
 
 /**
- * Zed `cursor_animation.rs` 的 4 角弹簧系数 [1.0, 0.9, 0.5, 0.3]：
- * 移动时领先角先到位、落后角慢慢追上，光标矩形被拉成四边形尾巴，停下后弹回。
+ * Zed 阻尼弹簧的剩余滞后量：(1 + w*t) * exp(-w*t)，w = 4 / length。
+ * 对应 cursor_animation.rs 的 DampedSpringAnimation::update（v0=0, p0=1）。
  */
-const RANK_TRAIL_FACTORS = [1.0, 0.9, 0.5, 0.3];
-const SLOT_RATIO = 0.62; // DejaVu Sans Mono 近似字宽/em
+const springLag = (elapsed: number, length: number): number => {
+  if (elapsed < 0 || elapsed >= length) return 0;
+  const w = 4.0 / length;
+  return (1 + w * elapsed) * Math.exp(-w * elapsed);
+};
+
+const ZED_RANK_FACTORS = [1.0, 0.9, 0.5, 0.3];
+const SLOT_RATIO = 0.62;
 
 /**
  * 参数化打字机组件：
  * - 等宽槽位排布（参考 video-shotcraft）：打字过程左缘锚定、整体居中不漂移
- * - Zed 式光标拖尾：光标 4 角按不同滞后量形成水平拉长的四边形，打完回弹
+ * - trailMode="smear"：Zed 式 4 角弹簧形变，领先角先到位、落后角慢慢追上
+ * - trailMode="echo"：光标经过位置留下一串渐隐残影，形成明确的速度感拖尾
  * - 光标形状（block/line/none）与颜色均可配
  */
 export const Typewriter: React.FC<TypewriterProps> = ({
@@ -57,10 +68,12 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   cursorColor = MATH_PALETTE.emerald,
   blinkHz = 0,
   timeSec = 0,
-  cursorTrail = true,
-  trailSlots = 1.6,
+  trailMode = "echo",
+  trailStrength = 1.0,
+  echoCount = 5,
+  typeStartSec = 0,
   typeEndSec,
-  trailFadeSec = 0.2,
+  trailFadeSec = 0.3,
   textColor = MATH_PALETTE.text,
   fontSize = 96,
   result,
@@ -77,9 +90,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   const afterEnd = typeEndSec !== undefined && timeSec >= typeEndSec;
   const showCursor = typed < chars.length && cursor !== "none" && !afterEnd;
 
-  // 拖尾强度：打字中=1；打完后在 trailFadeSec 内回弹到 0
-  const trailEnergy = !cursorTrail ? 0
-    : typeEndSec === undefined ? 1
+  const endDecay = typeEndSec === undefined ? 1
     : interpolate(timeSec, [typeEndSec, typeEndSec + trailFadeSec], [1, 0], {
         extrapolateLeft: "clamp", extrapolateRight: "clamp",
       });
@@ -93,38 +104,94 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   const resultSlotW = resultFontSizeActual * SLOT_RATIO;
   const fullWidth = chars.length * slotW + (result ? result.length * resultSlotW : 0);
   const left = (1920 - fullWidth) / 2;
-  const topBaseline = fontSize * 0.22; // 与文字字形顶部对齐
-  const boxH = fontSize * 0.78;        // 字形高度
+  const topBaseline = fontSize * 0.22;
+  const boxH = fontSize * 0.78;
   const boxW = cursor === "line" ? Math.max(4, fontSize * 0.05) : slotW * 0.92;
-
-  // 光标目标左上角（当前待打字符槽位）
   const targetX = left + typed * slotW + (slotW - boxW) / 2;
 
-  // Zed 4 角滞后：系数越大=动画越慢=落后越多；领先角(右)用更小系数，落后角(左)用更大系数
-  const [slowest, slow, fast, fastest] = RANK_TRAIL_FACTORS;
-  const lag = (rank: number) => rank * trailSlots * slotW * trailEnergy;
-  const xTL = targetX - lag(slowest); // 左上角落后最多 → 拖出尾巴
-  const xBL = targetX - lag(slow);
-  const xTR = targetX + boxW - lag(fastest); // 右上角最先到位
-  const xBR = targetX + boxW - lag(fast);
+  const typeSpan = (typeEndSec ?? 1) - typeStartSec;
+  const stepDt = typeSpan / Math.max(1, chars.length);
+
+  // echo 模式：最近 N 次击键的光标位置，越旧越淡越窄，形成拖在后面的尾巴
+  const echoAlpha = trailMode === "echo"
+    ? Array.from({ length: echoCount }, (_, i) => {
+        const age = i + 1;
+        const keyTime = typeStartSec + stepDt * (typed - age);
+        if (typed - age < 0 || keyTime > timeSec) return 0;
+        const since = timeSec - keyTime;
+        const life = stepDt * echoCount * trailStrength;
+        if (since > life) return 0;
+        return (1 - since / life) ** 1.6 * 0.45 * endDecay;
+      })
+    : [];
+
+  // smear 模式：Zed 四角弹簧。向右移动时右边缘领先(0.02s snap)，左边缘落后
+  const baseLen = 0.05 * trailStrength;
+  const corners = [0, 1, 2, 3].map((rank) => {
+    if (trailMode !== "smear") return 0;
+    const len = Math.max(0.02, baseLen * ZED_RANK_FACTORS[rank]);
+    let lag = 0;
+    for (let k = 1; k <= typed; k++) {
+      const keyTime = typeStartSec + stepDt * k;
+      const elapsed = timeSec - keyTime;
+      if (elapsed >= 0) lag += springLag(elapsed, len);
+    }
+    return lag * endDecay;
+  });
+  // [TL, TR, BR, BL]：右边缘为领先角，左边缘为落后角
+  const [lagTL, lagTR, lagBR, lagBL] = [
+    corners[0], corners[3], corners[2], corners[1],
+  ];
+  const xTL = targetX - lagTL * slotW;
+  const xTR = targetX + boxW - lagTR * slotW;
+  const xBR = targetX + boxW - lagBR * slotW;
+  const xBL = targetX - lagBL * slotW;
 
   return (
     <div style={{ position: "relative", width: 1920, height: fontSize * 1.5 }}>
-      {/* Zed 式光标拖尾四边形，置于文字下层，避免盖住字符 */}
-      {showCursor && (
-        <svg
-          width={1920}
-          height={fontSize * 1.5}
-          viewBox={`0 0 1920 ${fontSize * 1.5}`}
-          style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: blinkOpacity }}
-        >
+      <svg
+        width={1920}
+        height={fontSize * 1.5}
+        viewBox={`0 0 1920 ${fontSize * 1.5}`}
+        style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: blinkOpacity }}
+      >
+        {showCursor && trailMode === "echo" && echoAlpha.map((a, i) => {
+          if (a <= 0.002) return null;
+          const age = i + 1;
+          const x = left + (typed - age) * slotW + (slotW - boxW) / 2;
+          const h = boxH * (1 - age * 0.08);
+          const y = topBaseline + (boxH - h) / 2;
+          return (
+            <rect
+              key={i}
+              x={x}
+              y={y}
+              width={boxW}
+              height={h}
+              rx={cursor === "line" ? 1 : 4}
+              fill={cursorColor}
+              fillOpacity={a}
+            />
+          );
+        })}
+        {showCursor && trailMode === "smear" && (
           <polygon
             points={`${xTL},${topBaseline} ${xTR},${topBaseline} ${xBR},${topBaseline + boxH} ${xBL},${topBaseline + boxH}`}
             fill={cursorColor}
             fillOpacity={0.72}
           />
-        </svg>
-      )}
+        )}
+        {showCursor && trailMode === "none" && (
+          <rect
+            x={targetX}
+            y={topBaseline}
+            width={boxW}
+            height={boxH}
+            fill={cursorColor}
+            fillOpacity={0.72}
+          />
+        )}
+      </svg>
       {/* 已打/未打字符 + 答案，固定在等宽槽位 */}
       <div style={{ position: "absolute", left, top: 0, height: fontSize * 1.5, fontFamily, whiteSpace: "pre" }}>
         {chars.map((ch, i) => (

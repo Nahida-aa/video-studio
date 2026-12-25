@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { MATH_PALETTE, MathGrid } from "../../components/math/MathGrid";
-import { CursorStyle, Typewriter } from "../../components/math/Typewriter";
+import { CursorStyle, TrailMode, Typewriter } from "../../components/math/Typewriter";
 
 /**
  * 打字效果对照镜：同一个 Typewriter 组件，只换参数。
@@ -19,35 +19,35 @@ type Demo = {
   cursor: CursorStyle;
   cursorColor: string;
   blinkHz: number;
-  cursorTrail: boolean;
-  trailSlots: number;
+  trailMode: TrailMode;
+  trailStrength: number;
   paced: boolean;
 };
 
 const DEMOS: Demo[] = [
   {
-    label: "A · 方块光标（emerald）+ Zed 拖尾 1.6 槽",
-    note: "4 角弹簧形变，打字时拉出尾巴、停后回弹；不闪烁",
+    label: "A · 方块光标（emerald）+ 残影拖尾 echo ×1.0",
+    note: "光标经过位置留渐隐残影，打字结束立即淡出；不闪烁",
     cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
-    cursorTrail: true, trailSlots: 1.6, paced: false,
+    trailMode: "echo", trailStrength: 1.0, paced: false,
   },
   {
-    label: "B · 竖线光标（emerald）+ Zed 拖尾 1.6 槽",
-    note: "竖线同样有弹簧拖尾；打字时常亮，完稿 2Hz 闪烁",
+    label: "B · 竖线光标（emerald）+ 残影拖尾 echo ×1.5",
+    note: "竖线同样留残影；打字时常亮，完稿 2Hz 闪烁",
     cursor: "line", cursorColor: MATH_PALETTE.emerald, blinkHz: 2,
-    cursorTrail: true, trailSlots: 1.6, paced: false,
+    trailMode: "echo", trailStrength: 1.5, paced: false,
   },
   {
-    label: "C · 方块光标（amber）+ 长拖尾 3 槽",
-    note: "只改颜色与拖尾长度参数，验证参数化效果",
+    label: "C · 方块光标（amber）+ Zed 弹簧形变 smear ×3.0",
+    note: "四角弹簧拉长成尾巴后收回，弹簧时长拉长到可见",
     cursor: "block", cursorColor: MATH_PALETTE.amber, blinkHz: 0,
-    cursorTrail: true, trailSlots: 3, paced: false,
+    trailMode: "smear", trailStrength: 3.0, paced: false,
   },
   {
     label: "D · 方块光标 + 无拖尾（对照）",
-    note: "cursorTrail=false，用来对比有无拖尾的差异",
+    note: "trailMode=none，硬切光标，用来对比",
     cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
-    cursorTrail: false, trailSlots: 0, paced: false,
+    trailMode: "none", trailStrength: 0, paced: false,
   },
 ];
 
@@ -93,7 +93,7 @@ const DemoRow: React.FC<{ demo: Demo; idx: number; localT: number }> = ({
       <div style={{ position: "absolute", left: 60, top: 62, fontSize: 18, color: MATH_PALETTE.muted, fontFamily: "Noto Sans CJK SC, sans-serif" }}>
         {demo.note}
       </div>
-      <div style={{ position: "absolute", left: 0, top: 125, width: 1920, textAlign: "center" }}>
+      <div style={{ position: "absolute", left: 0, top: 125, width: 1920 }}>
         <Typewriter
           text={TYPE_TEXT}
           progress={progress}
@@ -101,10 +101,11 @@ const DemoRow: React.FC<{ demo: Demo; idx: number; localT: number }> = ({
           cursorColor={demo.cursorColor}
           blinkHz={demo.blinkHz}
           timeSec={localT}
-          cursorTrail={demo.cursorTrail}
-          trailSlots={demo.trailSlots}
+          trailMode={demo.trailMode}
+          trailStrength={demo.trailStrength}
+          typeStartSec={0.2}
           typeEndSec={1.234}
-          trailFadeSec={0.2}
+          trailFadeSec={0.25}
           fontSize={72}
           result={RESULT_TEXT}
           resultColor={MATH_PALETTE.amber}
