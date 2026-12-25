@@ -56,9 +56,10 @@ const ZED_RANK_FACTORS = [1.0, 0.9, 0.5, 0.3];
 const ZED_LONG_ANIMATION = 0.125;
 const ZED_SNAP_ANIMATION = 0.02;
 const SLOT_RATIO = 0.62; // DejaVu Sans Mono 近似字宽/em
-const CURSOR_TOP = 0.11;  // DejaVu Sans Mono 数字字形顶部（lineHeight:1）
-const CURSOR_HEIGHT = 0.74; // 数字字形高度，光标与数字等高
-const LINE_BOX_RATIO = 1.4;
+// 参考 video-shotcraft TypewriterErrorRetype：flex align-items:center +
+// 光标高度 ≈ 1.0em（行盒 1.2em），避免手写字形 em 偏移随字体/字号失效
+const CURSOR_HEIGHT_RATIO = 0.98;
+const LINE_BOX_RATIO = 1.2;
 
 /**
  * 参数化打字机组件：
@@ -109,8 +110,8 @@ export const Typewriter: React.FC<TypewriterProps> = ({
 
   const slotW = fontSize * SLOT_RATIO;
   const lineH = fontSize * LINE_BOX_RATIO;
-  const cursorTop = fontSize * CURSOR_TOP;
-  const boxH = fontSize * CURSOR_HEIGHT;
+  const boxH = fontSize * CURSOR_HEIGHT_RATIO;
+  const cursorTop = (lineH - boxH) / 2;
   const resultFontSizeActual = resultFontSize ?? fontSize * 1.14;
   const resultSlotW = resultFontSizeActual * SLOT_RATIO;
   const fullWidth = chars.length * slotW + (result ? result.length * resultSlotW : 0);
@@ -191,8 +192,14 @@ export const Typewriter: React.FC<TypewriterProps> = ({
           <rect x={targetX} y={cursorTop} width={boxW} height={boxH} fill={cursorColor} fillOpacity={0.72} />
         )}
       </svg>
-      {/* 文本与光标共用 0..lineH 行盒，lineHeight:1 时数字字形位于 0.11em..0.85em */}
-      <div style={{ position: "absolute", left, top: 0, height: lineH, lineHeight: 1, fontFamily, whiteSpace: "pre" }}>
+      {/* 文本行盒与光标同高同中心（flex align-items:center） */}
+      <div
+        style={{
+          position: "absolute", left, top: 0, height: lineH,
+          display: "flex", alignItems: "center",
+          fontFamily, whiteSpace: "pre",
+        }}
+      >
         {chars.map((ch, i) => (
           <span
             key={i}
@@ -201,8 +208,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
               width: slotW,
               textAlign: "center",
               fontSize,
-              lineHeight: 1,
-              verticalAlign: "top",
+              lineHeight: 1.1,
               color: i < typed ? textColor : "transparent",
             }}
           >
@@ -214,11 +220,10 @@ export const Typewriter: React.FC<TypewriterProps> = ({
             style={{
               display: "inline-block",
               fontSize: resultFontSizeActual,
-              lineHeight: 1,
+              lineHeight: 1.1,
               color: resultColor,
               opacity: resultOpacity,
               textShadow: "0 0 26px rgba(245,158,11,0.4)",
-              verticalAlign: "top",
             }}
           >
             {result}
