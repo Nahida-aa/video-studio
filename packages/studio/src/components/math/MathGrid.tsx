@@ -13,6 +13,7 @@ export const MATH_PALETTE = {
   green: "#86efac",
   emerald: "oklch(76.5% 0.177 163.223)",
   coral: "#fb7185",
+  rosewater: "#f5e0dc",
   expFill: "rgba(56, 189, 248, 0.16)",
 } as const;
 

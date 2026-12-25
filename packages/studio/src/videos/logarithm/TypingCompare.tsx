@@ -26,15 +26,15 @@ type Demo = {
 
 const DEMOS: Demo[] = [
   {
-    label: "A · 方块光标（emerald）+ Zed 四角弹簧 ×2.0",
+    label: "A · 方块光标（rosewater）+ Zed 四角弹簧 ×2.0",
     note: "短跳 0.05s × 2，领先角 snap、落后角弹簧收回；不闪烁",
-    cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
+    cursor: "block", cursorColor: MATH_PALETTE.rosewater, blinkHz: 0,
     trailMode: "zed", trailStrength: 2.0, paced: false,
   },
   {
-    label: "B · 竖线光标（emerald）+ Zed 长跳弹簧 ×1.0",
+    label: "B · 竖线光标（rosewater）+ Zed 长跳弹簧 ×1.0",
     note: "bar 宽 2px，跳 1 字符是长跳 0.125s，拉出楔形尾巴；完稿 2Hz 闪烁",
-    cursor: "line", cursorColor: MATH_PALETTE.emerald, blinkHz: 2,
+    cursor: "line", cursorColor: MATH_PALETTE.rosewater, blinkHz: 2,
     trailMode: "zed", trailStrength: 1.0, paced: false,
   },
   {
@@ -44,9 +44,9 @@ const DEMOS: Demo[] = [
     trailMode: "echo", trailStrength: 1.0, paced: false,
   },
   {
-    label: "D · 方块光标 + 无拖尾（对照）",
+    label: "D · 方块光标（rosewater）+ 无拖尾（对照）",
     note: "trailMode=none，硬切光标，用来对比",
-    cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
+    cursor: "block", cursorColor: MATH_PALETTE.rosewater, blinkHz: 0,
     trailMode: "none", trailStrength: 0, paced: false,
   },
 ];

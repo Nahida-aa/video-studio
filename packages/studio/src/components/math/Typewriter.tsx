@@ -74,7 +74,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   text,
   progress,
   cursor = "block",
-  cursorColor = MATH_PALETTE.emerald,
+  cursorColor = MATH_PALETTE.rosewater,
   blinkHz = 0,
   timeSec = 0,
   trailMode = "zed",
@@ -97,7 +97,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
   });
   const typed = Math.floor(rawTyped);
   const afterEnd = typeEndSec !== undefined && timeSec >= typeEndSec;
-  const showCursor = typed < chars.length && cursor !== "none" && !afterEnd;
+  const showCursor = timeSec >= typeStartSec && typed < chars.length && cursor !== "none" && !afterEnd;
 
   const endDecay = typeEndSec === undefined ? 1
     : interpolate(timeSec, [typeEndSec, typeEndSec + trailFadeSec], [1, 0], {
