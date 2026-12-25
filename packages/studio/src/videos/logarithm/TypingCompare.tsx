@@ -26,22 +26,22 @@ type Demo = {
 
 const DEMOS: Demo[] = [
   {
-    label: "A · 方块光标（emerald）+ 残影拖尾 echo ×1.0",
-    note: "光标经过位置留渐隐残影，打字结束立即淡出；不闪烁",
+    label: "A · 方块光标（emerald）+ Zed 四角弹簧 ×2.0",
+    note: "短跳 0.05s × 2，领先角 snap、落后角弹簧收回；不闪烁",
     cursor: "block", cursorColor: MATH_PALETTE.emerald, blinkHz: 0,
-    trailMode: "echo", trailStrength: 1.0, paced: false,
+    trailMode: "zed", trailStrength: 2.0, paced: false,
   },
   {
-    label: "B · 竖线光标（emerald）+ 残影拖尾 echo ×1.5",
-    note: "竖线同样留残影；打字时常亮，完稿 2Hz 闪烁",
+    label: "B · 竖线光标（emerald）+ Zed 长跳弹簧 ×1.0",
+    note: "bar 宽 2px，跳 1 字符是长跳 0.125s，拉出楔形尾巴；完稿 2Hz 闪烁",
     cursor: "line", cursorColor: MATH_PALETTE.emerald, blinkHz: 2,
-    trailMode: "echo", trailStrength: 1.5, paced: false,
+    trailMode: "zed", trailStrength: 1.0, paced: false,
   },
   {
-    label: "C · 方块光标（amber）+ Zed 弹簧形变 smear ×3.0",
-    note: "四角弹簧拉长成尾巴后收回，弹簧时长拉长到可见",
+    label: "C · 方块光标（amber）+ 残影拖尾 echo ×1.0",
+    note: "旧版残影对照：光标经过位置留渐隐方块，打字结束淡出",
     cursor: "block", cursorColor: MATH_PALETTE.amber, blinkHz: 0,
-    trailMode: "smear", trailStrength: 3.0, paced: false,
+    trailMode: "echo", trailStrength: 1.0, paced: false,
   },
   {
     label: "D · 方块光标 + 无拖尾（对照）",
