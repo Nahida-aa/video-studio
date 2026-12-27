@@ -69,8 +69,8 @@ export const Chapter02Scene: React.FC = () => {
 
         {/* 弧线箭头：从左侧数字向右上方弯到右侧数字，箭头随绘制前端推进 */}
         {Array.from({ length: 5 }).map((_, k) => {
-          // 翻面显示分解式时箭头淡出，避免与文字碰撞（×2 关系在生长与对齐阶段已充分展示）
-          const p = arcP(k + 1) * (1 - Math.max(flipP(k), flipP(k + 1)));
+          // 翻面显示分解式时只淡出左侧入箭头（k→k+1 的左侧箭头对应 flipP(k+1)），保留右侧继续 ×2 的箭头
+          const p = arcP(k + 1) * (1 - flipP(k + 1));
           if (p <= 0) return null;
           // 起落点都在数字顶部，横跨两个数字中心附近，弧线更舒展
           const x1 = xOf(k) + 12;
@@ -136,13 +136,13 @@ export const Chapter02Scene: React.FC = () => {
           return (
             <g key={v} opacity={appear}>
               <text
-                x={cx} y={cy} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.text}
+                x={cx} y={cy} fill={focus > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.text}
                 fontSize={focus > 0.1 ? 104 : 96} textAnchor="middle" dominantBaseline="central"
                 fontFamily="DejaVu Serif, serif"
               >{v}</text>
               {fp > 0 && (
                 <text
-                  x={cx} y={cy - 100} fill={MATH_PALETTE.cyan}
+                  x={cx} y={cy - 150} fill={MATH_PALETTE.blue400}
                   fontSize={DECOMP[i].length > 7 ? 30 : 36} textAnchor="middle" dominantBaseline="central"
                   fontFamily="DejaVu Serif, serif" opacity={fp}
                 >{DECOMP[i]}</text>
@@ -153,7 +153,7 @@ export const Chapter02Scene: React.FC = () => {
                   <line
                     x1={cx} y1={cy + 66}
                     x2={cx} y2={cy + 66 + 100 * rulerP(i)}
-                    stroke={focus > 0.1 ? MATH_PALETTE.amber : "rgba(255,255,255,0.25)"} strokeWidth={2}
+                    stroke={focus > 0.1 ? MATH_PALETTE.blue400 : "rgba(255,255,255,0.25)"} strokeWidth={2}
                   />
                   <text
                     x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
