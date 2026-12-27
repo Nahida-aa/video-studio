@@ -142,15 +142,22 @@ const ModernStage: React.FC<{ t: number }> = ({ t }) => {
 
 /** 舞台 2：1614 年手算竖式（372×845），时钟、t≈xh、逐行部分积、幽灵余像、N。 */
 const ManualStage: React.FC<{ t: number }> = ({ t }) => {
-  // 单道 372×845 手算约 40 秒；N 出现后累计时间 = 单题耗时 × N。
+  // 单道 372×845 手算约 40 秒；N 出现（字幕「成千上万道」）后累计时间 = 单题耗时 × N。
   const SINGLE_SEC = 40;
+  const RESULT_AT_LOCAL = 4.91;   // 绝对 12.0s，结果出现
   const RESULT_DONE = 5.6;
-  const nProgress = Math.min(1, Math.max(0, (t - RESULT_DONE) / 3.5));
+  const N_START = 6.14;           // 绝对 13.23s，字幕「成千上万道」开始
+  const N_END = 9.28;             // 舞台结束 16.37s
+  const nProgress = Math.min(1, Math.max(0, (t - N_START) / (N_END - N_START)));
   const n = Math.round(nProgress * 10000);
-  const totalSec = t < RESULT_DONE
+  const nOp = interpolate(t, [N_START, N_START + 0.35], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const totalSec = t < N_START
     ? Math.min(1, Math.max(0, t / RESULT_DONE)) * SINGLE_SEC
     : SINGLE_SEC * n;
-  const clockAngle = totalSec / (12 * 3600) * 360;
+  // 时钟三针均由 totalSec 驱动，与左上角显示的时间严格一致
+  const hourAngle = totalSec / (12 * 3600) * 360;
+  const minuteAngle = totalSec / 3600 * 360;
+  const secondAngle = totalSec / 60 * 360;
   const timeLabel = totalSec < 60
     ? `t ≈ ${Math.round(totalSec)} s`
     : totalSec < 3600
@@ -176,9 +183,17 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const underline2Y = partialY(partials.length - 1) + DESC + GAP;
   const resultY = underline2Y + GAP + ASC;  // 最终结果基线
 
-  const resultOp = interpolate(t, [4.8, 5.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const resultOp = interpolate(t, [RESULT_AT_LOCAL, RESULT_DONE], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   // 幽灵余像：与参考视频一致，结果完成后才出现向右上角层叠的「同一道乘法」淡影
-  const ghostOp = interpolate(t, [5.6, 6.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const ghostOp = interpolate(t, [N_START, N_START + 1.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+  // 横线宽度按实际内容算：DejaVu Serif 数字≈0.636em、逗号≈0.318em、×≈0.68em
+  const charW = (ch: string) => NUM_FONT * (ch === "," ? 0.318 : ch === "×" ? 0.68 : 0.636);
+  const rowLeft = (s: string, right: number) => right - [...s].reduce((w, c) => w + charW(c), 0);
+  const mulXRight = rightEdge - 120;
+  const upperLeft = Math.min(rowLeft("372", rightEdge), rowLeft("845", rightEdge), rowLeft("×", mulXRight)) - 20;
+  const partialLeft = Math.min(...partials.map((v, i) => rowLeft(v.toLocaleString("en-US"), rightEdge - i * 36)));
+  const lowerLeft = Math.min(partialLeft, rowLeft("314,340", rightEdge)) - 20;
 
   /** 完整的竖式（同一道 372×845），既用于主画面，也用于幽灵余像 */
   const stack = (ghost: boolean) => (
@@ -186,7 +201,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
       <text x={rightEdge} y={b0} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
       <text x={rightEdge} y={b1} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
       <text x={rightEdge - 120} y={b1} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
-      <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
+      <line x1={upperLeft} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
       {partials.map((v, i) => (
         <text key={i} x={rightEdge - i * 36} y={partialY(i)} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text}
           fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif"
@@ -194,9 +209,9 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
           {v.toLocaleString("en-US")}
         </text>
       ))}
-      <line x1={rightEdge - 380} y1={underline2Y} x2={rightEdge + 10}
+      <line x1={lowerLeft} y1={underline2Y} x2={rightEdge + 10}
         y2={underline2Y} stroke={MATH_PALETTE.muted} strokeWidth={3}
-        opacity={ghost ? 1 : interpolate(t, [4.2, 4.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+        opacity={ghost ? 1 : interpolate(t, [RESULT_AT_LOCAL - 0.7, RESULT_AT_LOCAL - 0.1], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
       <text x={rightEdge} y={resultY} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.amber}
         fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif"
         opacity={ghost ? 1 : resultOp}>
@@ -215,7 +230,11 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
           const a = i / 12 * Math.PI * 2;
           return <line key={i} x1={Math.sin(a) * 56} y1={-Math.cos(a) * 56} x2={Math.sin(a) * 66} y2={-Math.cos(a) * 66} strokeWidth={2} />;
         })}
-        <line x1={0} y1={0} x2={Math.sin(clockAngle * Math.PI / 180) * 48} y2={-Math.cos(clockAngle * Math.PI / 180) * 48} strokeWidth={4} strokeLinecap="round" />
+        {/* 三针均由 totalSec 驱动：秒针(60s/圈)、分针(60min/圈)、时针(12h/圈) */}
+        <line x1={0} y1={0} x2={Math.sin(hourAngle * Math.PI / 180) * 34} y2={-Math.cos(hourAngle * Math.PI / 180) * 34} strokeWidth={5} strokeLinecap="round" />
+        <line x1={0} y1={0} x2={Math.sin(minuteAngle * Math.PI / 180) * 48} y2={-Math.cos(minuteAngle * Math.PI / 180) * 48} strokeWidth={3} strokeLinecap="round" />
+        <line x1={0} y1={0} x2={Math.sin(secondAngle * Math.PI / 180) * 54} y2={-Math.cos(secondAngle * Math.PI / 180) * 54} stroke="#86efac" strokeWidth={2} strokeLinecap="round" />
+        <circle r={4} fill="#b7bcc6" />
       </g>
       {/* 幽灵余像：结果完成后，同一道乘法向右上层叠，表示重复了成千上万道 */}
       {Array.from({ length: 6 }).map((_, i) => (
@@ -225,8 +244,8 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
       ))}
       {/* 主竖式 */}
       {stack(false)}
-      {/* N 计数：结果出来后才开始增长，成千上万道 */}
-      <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif" opacity={resultOp}>
+      {/* N 计数：字幕「成千上万道」开始才出现 */}
+      <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif" opacity={nOp}>
         N = {n.toLocaleString("en-US")}
       </text>
     </g>
