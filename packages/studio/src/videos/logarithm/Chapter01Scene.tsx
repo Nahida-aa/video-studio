@@ -273,38 +273,61 @@ const CompareStage: React.FC<{ t: number }> = ({ t }) => {
   return (
     <g opacity={op}>
       <line x1={960} y1={560} x2={960} y2={820} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />
-      {/* 左乘法、右加法：与舞台 5 的 × → + 方向一致 */}
-      <text x={480} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
-      <text x={1440} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
+      <text x={480} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
+      <text x={1440} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
       <rect x={300} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-      <rect x={300} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
+      <rect x={300} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
       <rect x={1260} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-      <rect x={1260} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
+      <rect x={1260} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
     </g>
   );
 };
 
 const ArcStage: React.FC<{ t: number }> = ({ t }) => {
-  const op = interpolate(t, [0.3, 1.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const arcP = interpolate(t, [0.6, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const plusOp = interpolate(t, [2.0, 2.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  // 箭头在弧线画完时出现，方向沿 Q 曲线终点切线 (130, 140)
-  const arrowOp = interpolate(t, [2.0, 2.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const tx = 130, ty = 140, tl = Math.hypot(tx, ty);
-  const ux = tx / tl, uy = ty / tl; // 终点切线单位向量
-  const tipX = 1090, tipY = 520, head = 22, spread = 0.5;
+  const op = interpolate(t, [0.15, 0.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const arcP = interpolate(t, [0.2, 2.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const plusOp = interpolate(t, [1.9, 2.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+  // 箭头始终贴合 dash 揭示的曲线前端：按弧长采样 Q 曲线，与 strokeDashoffset 用同一进度
+  const P0 = { x: 830, y: 520 }, P1 = { x: 960, y: 380 }, P2 = { x: 1090, y: 520 };
+  const bez = (s: number) => ({
+    x: (1 - s) ** 2 * P0.x + 2 * (1 - s) * s * P1.x + s ** 2 * P2.x,
+    y: (1 - s) ** 2 * P0.y + 2 * (1 - s) * s * P1.y + s ** 2 * P2.y,
+  });
+  const SAMPLES = 100;
+  const pts = Array.from({ length: SAMPLES + 1 }, (_, i) => bez(i / SAMPLES));
+  const cum = [0];
+  for (let i = 1; i <= SAMPLES; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  }
+  const totalLen = cum[SAMPLES];
+  const targetLen = arcP * totalLen;
+  let seg = 1;
+  while (seg < SAMPLES && cum[seg] < targetLen) seg++;
+  const segLen = cum[seg] - cum[seg - 1] || 1;
+  const frac = (targetLen - cum[seg - 1]) / segLen;
+  const tipX = pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * frac;
+  const tipY = pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * frac;
+  const dx = pts[seg].x - pts[seg - 1].x;
+  const dy = pts[seg].y - pts[seg - 1].y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const head = 22, spread = 0.5;
   const backX = tipX - ux * head, backY = tipY - uy * head;
   const wing1X = backX + uy * head * spread, wing1Y = backY - ux * head * spread;
   const wing2X = backX - uy * head * spread, wing2Y = backY + ux * head * spread;
+
   return (
     <g opacity={op}>
       <text x={760} y={520} fill="#f0523a" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>
       <path d="M 830 520 Q 960 380 1090 520" fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
-        strokeDasharray={420} strokeDashoffset={420 * (1 - arcP)} opacity={arcP} />
+        strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - arcP)} opacity={arcP > 0 ? 1 : 0} />
+      {/* 带箭头的曲线从一开始就在射向 +，箭头随弧线前端推进 */}
       <path d={`M ${wing1X} ${wing1Y} L ${tipX} ${tipY} L ${wing2X} ${wing2Y}`}
-        fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" opacity={arrowOp} />
+        fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"
+        opacity={arcP > 0 ? 1 : 0} />
       <text x={960} y={380} fill={MATH_PALETTE.amber} fontSize={60} textAnchor="middle" fontFamily="DejaVu Serif, serif"
-        opacity={interpolate(t, [1.6, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>?</text>
+        opacity={interpolate(t, [1.4, 2.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>?</text>
       <text x={1160} y={520} fill="#8fd66f" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={plusOp}>+</text>
     </g>
   );
