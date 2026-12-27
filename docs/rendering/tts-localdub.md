@@ -39,7 +39,7 @@ VoxCPM Gradio `/generate` 的 10 个位置参数，LocalDub 的取值：
 
 ## 3. 我们复刻时改什么
 
-- **参考音换成固定的一段**：我们不是给原视频配音，而是新讲解，所以要一个跨视频不变的「频道声音」，见 `packages/studio/assets/voice/README.md`（`fixed-ref.wav`，3.25s @44.1k）；
+- **参考音换成固定的一段**：我们不是给原视频配音，而是新讲解，所以要一个跨视频不变的「频道声音」，见 `packages/studio/assets/voice/README.md`（`fixed-ref.wav`，2.40s @48k / mono / PCM s16le，来自 vox-lab 的夏安安素材）；
 - **同 seed=42 / cfg=3 / isolated 克隆**，与 LocalDub 保持一致；
 - 句级合成，句子之间由时间轴决定间隔（LocalDub 的 `mix_audio` 是为了贴回原视频的字幕槽位，我们没有槽位，不需要变速）；
 - 保存 `text hash + durationMs`，文案改一句只重合成那一句。

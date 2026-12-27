@@ -7,21 +7,24 @@
 | 项 | 值 |
 | --- | --- |
 | 文件 | `fixed-ref.wav`（不入库，见 `.gitignore`） |
-| 来源 | `/home/aa/repos/env_ls/LocalDub/assets/media/娘带着我们爬了七座山才到.wav` |
-| sha256 | `38b348568e4247a9f4f6e1b31934d77f8dddc89993c99a856eba4fe5f6ad034c` |
-| 规格 | 3.25s / 44100Hz / 双声道 / PCM f32 |
-| 内容 | 一句完整中文口播（参考音转录不参与克隆，见 `docs/rendering/tts-localdub.md`） |
+| 来源 | `/home/aa/repos/ai_ls/vox-lab/data/voice/夏安安_zh_female/这个纸箱还可以接着用.wav`（见同目录 `metadata.json` 推荐） |
+| 处理 | 仅降电平到 -1 dBFS（`volume=0.89`）以消除原样本 2 个满幅采样点；内容/采样率/声道不变 |
+| sha256 | `47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09` |
+| 规格 | 2.40s / 48000Hz / 单声道 / PCM s16le |
+| 内容 | 一句完整、语调平稳的中性中文口播（参考音转录不参与克隆，见 `docs/rendering/tts-localdub.md`） |
 
 重建命令：
 
 ```bash
-cp /home/aa/repos/env_ls/LocalDub/assets/media/娘带着我们爬了七座山才到.wav \
+ffmpeg -y -i /home/aa/repos/ai_ls/vox-lab/data/voice/夏安安_zh_female/这个纸箱还可以接着用.wav \
+  -af volume=0.89 -c:a pcm_s16le -ar 48000 -ac 1 \
   packages/studio/assets/voice/fixed-ref.wav
 ```
 
 ## 使用约定
 
-- 合成参数固定为 LocalDub 的 cloud 配置：`cfg=3`、`seed=42`、`use_prompt_text=false`、`dit_steps=10`；
+- 合成走 vox-lab 的 `voice-clone-cli`（`/home/aa/repos/ai_ls/vox-lab/packages/tools/voice-clone-cli`），
+  参数固定为 `cfg=3`、`seed=42`、`dit_steps=10`、voice-control 模式（不传转写，只定音色）；
+  CLI 要求参考音为 16-bit PCM WAV，`fixed-ref.wav` 已满足且无校验警告；
 - **不要**用每期视频自己的素材做参考音（那是给原视频配音的做法）；新系列 / 新主持人才换参考音，并在本文件更新 sha256；
-- 换声音时必须重合成所有句子，不能新旧混用；
-- 参考音是 3.25s，短于 LocalDub 的 `ref_audio_x2` 阈值 2.5s 之上，所以不需要拼两遍。
+- 换声音时必须重合成所有句子（`just studio-tts ... --force`），并重跑 `scripts/gen_subtitles.py` 与舞台时间轴对齐，不能新旧混用；

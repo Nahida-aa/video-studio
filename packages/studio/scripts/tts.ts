@@ -1,10 +1,9 @@
 /**
- * 逐句语音克隆（VoxCPM cloud Gradio），对齐 LocalDub 的 tts 步骤。
+ * 逐句语音克隆：调用 vox-lab 的 voice-clone-cli（复用 VoxCPM cloud Gradio 客户端）。
  *
- * 请求参数（`packages/core/src/steps/tts/mod.rs`）：
- *   text, control_instruction="", ref_wav, use_prompt_text=false, prompt_text="",
- *   cfg_value=3, normalize=false, denoise=false, dit_steps=10, seed=42
- * 参考音只定音色（isolated clone），不传转写，避免原句语言把中文发音带偏。
+ * 合成参数固定：cfg=3、seed=42、dit_steps=10，参考音不传转写（voice-control 模式，
+ * 只定音色，避免原句语言把中文发音带偏）。本脚本负责文案切句、缓存、后处理与 audio.json 编排；
+ * 上传/超时/重试/参考音校验由 CLI 负责。
  *
  * 两种用法（在 packages/studio 下）：
  *   单句：
@@ -17,15 +16,18 @@
  *     bun scripts/tts.ts ... --only 02 --only 03
  */
 
-import { Client, handle_file } from "@gradio/client";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { pauseAfter } from "./pauses.ts";
 import { capPauses, decodeWav, encodeWav, trimEdges } from "./wav.ts";
 
-const CLOUD_URL = "https://voxcpm.modelbest.cn";
-const AUDIO_VERSION = 2;
+const execFileAsync = promisify(execFile);
+const VOX_LAB = "/home/aa/repos/ai_ls/vox-lab";
+const CLI_BIN = `${VOX_LAB}/target/debug/voice-clone-cli`;
+const AUDIO_VERSION = 3;
 
 type Args = {
   text: string;
@@ -191,70 +193,45 @@ function postProcess(
   return { wav: capped.wav, notes };
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} 超过 ${ms / 1000}s`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
+/** 调 vox-lab 的 voice-clone-cli 生成单句原始 WAV（后处理仍在本脚本）。 */
 class Synth {
-  private client?: Awaited<ReturnType<typeof Client.connect>>;
   constructor(
     private ref: string,
     private cfg: number,
     private seed: number,
   ) {}
 
-  private async connect() {
-    if (!this.client) {
-      console.log(`[tts] connect ${CLOUD_URL}`);
-      this.client = await withTimeout(Client.connect(CLOUD_URL), 60_000, "connect");
-    }
-    return this.client;
-  }
-
-  async synthesize(text: string): Promise<{ samples: Float32Array; sampleRate: number }> {
-    const client = await this.connect();
-    const result = await withTimeout(
-      client.predict("/generate", [
-        text,
-        "",
-        handle_file(this.ref),
-        false,
-        "",
-        this.cfg,
-        false,
-        false,
-        10,
-        String(this.seed),
-      ]),
-      240_000,
-      "predict",
-    );
-
-    const data = result.data as Array<{ url?: string; path?: string } | undefined>;
-    const url = data?.[0]?.url ?? data?.[0]?.path;
-    if (!url) throw new Error(`返回里没有音频: ${JSON.stringify(result.data)}`);
-    const resp = await withTimeout(fetch(url), 60_000, "download");
-    if (!resp.ok) throw new Error(`下载音频失败: ${resp.status}`);
-    return decodeWav(await resp.arrayBuffer());
-  }
-}
-
-async function withRetry<T>(fn: () => Promise<T>, label: string): Promise<T> {
-  let lastErr: unknown;
-  for (let i = 1; i <= 2; i++) {
+  async synthesize(text: string, outPath: string): Promise<{ samples: Float32Array; sampleRate: number }> {
+    const report = resolve("tmp/voice-clone-cli-report.json");
+    mkdirSync(dirname(report), { recursive: true });
+    const args = [
+      "--text", text,
+      "--ref", this.ref,
+      "--out", outPath,
+      "--cfg", String(this.cfg),
+      "--seed", String(this.seed),
+      "--dit-steps", "10",
+      "--report", report,
+    ];
+    let lastErr: unknown;
     try {
-      return await fn();
-    } catch (e) {
-      lastErr = e;
-      console.warn(`[tts] ${label} 第 ${i} 次失败: ${(e as Error).message}`);
-      if (i < 2) await new Promise((r) => setTimeout(r, 1500));
+      // CLI 内部有请求重试，但 Gradio /config 建连超时发生在重试之前，这里再包一层。
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await execFileAsync(CLI_BIN, args, { cwd: VOX_LAB, maxBuffer: 8 * 1024 * 1024 });
+          const buf = readFileSync(outPath);
+          return decodeWav(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+        } catch (e) {
+          lastErr = e;
+          console.warn(`[tts] CLI 第 ${attempt} 次失败: ${(e as Error).message.split("\n")[0]}`);
+          if (attempt < 3) await new Promise((r) => setTimeout(r, 2000 * attempt));
+        }
+      }
+      throw lastErr;
+    } finally {
+      if (existsSync(report)) unlinkSync(report);
     }
   }
-  throw lastErr ?? new Error(`${label} 失败`);
 }
 
 function readManifest(path: string): AudioManifest | undefined {
@@ -268,6 +245,7 @@ function readManifest(path: string): AudioManifest | undefined {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  mkdirSync(resolve("tmp"), { recursive: true });
   const ref = resolve(args.ref);
   if (!existsSync(ref)) throw new Error(`参考音不存在: ${ref}`);
   const refSha = sha256(readFileSync(ref));
@@ -328,7 +306,7 @@ async function main() {
       continue;
     }
 
-    const raw = await withRetry(() => synth.synthesize(line.text), `合成 ${line.id}`);
+    const raw = await synth.synthesize(line.text, resolve("tmp/raw.wav"));
     const fixed = postProcess(raw, args.maxPause, args.edge);
     const durationSec = fixed.wav.samples.length / fixed.wav.sampleRate;
     const rawDurationSec = raw.samples.length / raw.sampleRate;
@@ -393,7 +371,7 @@ async function main() {
 async function runSingle(args: Args, refSha: string) {
   const synth = new Synth(resolve(args.ref), args.cfg, args.seed);
   const t0 = Date.now();
-  const raw = await withRetry(() => synth.synthesize(args.text), "合成");
+  const raw = await synth.synthesize(args.text, resolve("tmp/raw.wav"));
   const fixed = postProcess(raw, args.maxPause, args.edge);
   mkdirSync(dirname(args.out), { recursive: true });
   writeFileSync(args.out, encodeWav(fixed.wav));

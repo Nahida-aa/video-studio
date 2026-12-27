@@ -12,12 +12,12 @@ const at = (sec: number) => sec * F;
  * 关键数字统一用 372 × 845 = 314,340（与原视频一致）。
  */
 const STAGES = [
-  { id: "modern", start: 0, end: 7.09 },          // 我们每天都在做乘法 / 输入两个数答案立刻出来
-  { id: "manual", start: 7.09, end: 16.37 },      // 四百年前手算大半天 / 成千上万道
-  { id: "question", start: 16.37, end: 24.0 },    // 开始问：能否把乘法变加法
-  { id: "compare", start: 24.0, end: 29.27 },     // 举个例子：加法轻松、乘法痛苦
-  { id: "arc", start: 29.27, end: 33.37 },        // 那么一个怎么变成另一个
-  { id: "title", start: 33.37, end: 35.25 },      // 我们来一探究竟
+  { id: "modern", start: 0, end: 5.83 },          // 我们每天都在做乘法 / 输入两个数答案立刻出来
+  { id: "manual", start: 5.83, end: 15.91 },      // 四百年前手算大半天 / 成千上万道
+  { id: "question", start: 15.91, end: 25.06 },   // 开始问：能否把乘法变加法
+  { id: "compare", start: 25.06, end: 31.57 },    // 举个例子：加法轻松、乘法痛苦
+  { id: "arc", start: 31.57, end: 35.05 },        // 那么一个怎么变成另一个
+  { id: "title", start: 35.05, end: 36.58 },      // 我们来一探究竟
 ] as const;
 
 type StageId = (typeof STAGES)[number]["id"];
@@ -92,12 +92,12 @@ export const Chapter01Scene: React.FC = () => {
  * 答案在字幕「答案立刻」发音时（≈4.30s）唰地跳出，用黄色；
  * 同时左上角出现青绿色 t = 0.01s（现代计算，对比舞台 2 的 1614 年单题 ~40s）。
  */
-const RESULT_AT = 4.30;
+const RESULT_AT = 4.12;
 
 const TYPE_TEXT = "372 × 845 = ";
 const TYPE_START = 0.2;
-// 打字速度对齐「输入两个数」发音：相对 0→1.234s（逗号静音起点），字符逐个出现。
-const TYPE_END = 1.234;
+// 打字速度对齐「输入两个数」发音：相对 0→1.16s，字符逐个出现。
+const TYPE_END = 1.16;
 
 const ModernStage: React.FC<{ t: number }> = ({ t }) => {
   const resultP = interpolate(t, [RESULT_AT, RESULT_AT + 0.22], [0, 1], {
@@ -144,10 +144,10 @@ const ModernStage: React.FC<{ t: number }> = ({ t }) => {
 const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   // 单道 372×845 手算约 40 秒；N 出现（字幕「成千上万道」）后累计时间 = 单题耗时 × N。
   const SINGLE_SEC = 40;
-  const RESULT_AT_LOCAL = 4.91;   // 绝对 12.0s，结果出现
-  const RESULT_DONE = 5.6;
-  const N_START = 6.14;           // 绝对 13.23s，字幕「成千上万道」开始
-  const N_END = 9.28;             // 舞台结束 16.37s
+  const RESULT_AT_LOCAL = 4.96;   // 绝对 10.79s，结果出现
+  const RESULT_DONE = 5.65;
+  const N_START = 6.19;           // 绝对 12.02s，字幕「成千上万道」开始
+  const N_END = 10.08;            // 舞台结束 15.91s
   const N_FADE_END = N_START + 0.2;
   const nOp = interpolate(t, [N_START, N_FADE_END], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   // 淡入期间 N 固定为 1，完全可见后才开始计数，保证第一次看到的就是 N = 1
@@ -268,8 +268,8 @@ const QuestionStage: React.FC<{ t: number }> = ({ t }) => {
 
 const CompareStage: React.FC<{ t: number }> = ({ t }) => {
   const op = interpolate(t, [0.3, 1.1], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const addP = interpolate(t, [0.8, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const mulP = interpolate(t, [1.2, 4.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const addP = interpolate(t, [0.8, 2.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const mulP = interpolate(t, [1.2, 5.3], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <g opacity={op}>
       <line x1={960} y1={560} x2={960} y2={820} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />

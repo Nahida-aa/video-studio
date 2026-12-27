@@ -39,4 +39,4 @@ bun scripts/tts.ts --narration narration/logarithm/part1.md \
   --ref assets/voice/fixed-ref.wav --out-dir public/audio/logarithm/part1
 ```
 
-参考音是**全系列固定声音** `../assets/voice/fixed-ref.wav`（来自 LocalDub `assets/media/娘带着我们爬了七座山才到.wav`），不要按视频更换，见 `../assets/voice/README.md`。参数与 LocalDub 一致：`cfg=3`、`seed=42`、isolated 克隆（不传转写），见 `docs/rendering/tts-localdub.md`。
+参考音是**全系列固定声音** `../assets/voice/fixed-ref.wav`（来自 vox-lab `data/voice/夏安安_zh_female/这个纸箱还可以接着用.wav`），不要按视频更换，见 `../assets/voice/README.md`。合成通过 vox-lab 的 `voice-clone-cli` 完成，参数与 LocalDub 一致：`cfg=3`、`seed=42`、`dit_steps=10`、isolated 克隆（不传转写），见 `docs/rendering/tts-localdub.md`。
