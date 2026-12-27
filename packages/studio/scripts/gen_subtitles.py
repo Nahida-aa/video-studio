@@ -11,9 +11,12 @@ FPS = 30
 
 d = json.loads(audio.read_text())
 lines, clips, f = [], [], 0.0
-chapter01_frames = None
+chapter_starts = {}
 for e in d["entries"]:
     start = round(f * FPS)
+    if e["section"].split("-")[0].isdigit():
+        num = int(e["section"].split("-")[0])
+        chapter_starts.setdefault(num, start)
     end = round((f + e["durationSec"]) * FPS)
     f += e["durationSec"] + e["pauseAfterSec"]
     line_end = round(f * FPS)
@@ -24,8 +27,6 @@ for e in d["entries"]:
         f'  {{ startFrame: {start}, durationInFrames: {end - start}, '
         f'src: staticFile("audio/logarithm/part1/{e["file"]}") }},'
     )
-    if chapter01_frames is None and e["section"].startswith("02-"):
-        chapter01_frames = start + 1
 
 sub_out.write_text(
     "// 由 scripts/gen_subtitles.py 从 audio.json 生成（逐句时长 + 行尾停顿）。\n"
@@ -43,6 +44,15 @@ audio_out.write_text(
     "export const PART1_AUDIO_CLIPS: AudioClip[] = [\n"
     + "\n".join(clips)
     + "\n];\n\n"
-    f"export const CHAPTER01_DURATION_FRAMES = {chapter01_frames};\n"
+    + "\n".join(
+        f"export const CHAPTER{num:02d}_START_FRAME = {chapter_starts[num]};"
+        for num in sorted(chapter_starts)
+    )
+    + "\n\n"
+    + "\n".join(
+        f"export const CHAPTER{num:02d}_DURATION_FRAMES = {chapter_starts.get(num + 1, round(f * FPS)) + 1 - chapter_starts[num]};"
+        for num in sorted(chapter_starts)
+    )
+    + "\n"
 )
-print(f"wrote {len(lines)} subtitles + {len(clips)} audio clips; ch01={chapter01_frames} frames")
+print(f"wrote {len(lines)} subtitles + {len(clips)} audio clips; chapters={sorted(chapter_starts)}")
