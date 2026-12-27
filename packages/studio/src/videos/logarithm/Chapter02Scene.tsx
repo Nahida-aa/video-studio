@@ -18,8 +18,8 @@ const ROW_Y = 420;
 export const Chapter02Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
-  // 2 先在屏幕中央，箭头出现之前（2.6–4.4s）就平滑移到最左 300
-  const moveLeftP = prog(t, 2.6, 4.4);
+  // 「就拿2来说」(4.27s) 时 2 在屏幕中央出现，随后、在箭头出现之前平滑移到最左 300
+  const moveLeftP = prog(t, 4.95, 5.85);
   // 14.67s「把它们排成一行」时轻微错落的卡片归位到同一水平线
   const alignP = prog(t, 14.67, 16.0);
   const zoomP = prog(t, 34.1, 35.6);
@@ -61,7 +61,7 @@ export const Chapter02Scene: React.FC = () => {
         viewBox="0 0 1920 1080"
         style={{ position: "absolute", inset: 0, transform: `scale(${scale})`, transformOrigin: "960px 520px" }}
       >
-        <g opacity={prog(t, 0.2, 0.8) * (1 - prog(t, 5.8, 6.8))}>
+        <g opacity={prog(t, 0.2, 0.8) * (1 - prog(t, 3.9, 4.3))}>
           <text x={960} y={210} fill={MATH_PALETTE.muted} fontSize={36} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
             从一个数的幂开始
           </text>
@@ -129,7 +129,7 @@ export const Chapter02Scene: React.FC = () => {
 
         {/* 数字：无背景、无边框，始终保留；讲解时在数字上方浮现 2×2 分解式 */}
         {POWERS.map((v, i) => {
-          const appear = i === 0 ? prog(t, 0.3, 1.0) : prog(t, 6.0 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
+          const appear = i === 0 ? prog(t, 4.27, 4.77) : prog(t, 6.0 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
           const cx = xOf(i), cy = yOf(i);
           const fp = flipP(i) * (1 - twoRowsP);
           const focus = focusOp(i) * (1 - twoRowsP);
