@@ -273,12 +273,13 @@ const CompareStage: React.FC<{ t: number }> = ({ t }) => {
   return (
     <g opacity={op}>
       <line x1={960} y1={560} x2={960} y2={820} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />
-      <text x={480} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
-      <text x={1440} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
+      {/* 左乘法、右加法：与舞台 5 的 × → + 方向一致 */}
+      <text x={480} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
+      <text x={1440} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
       <rect x={300} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-      <rect x={300} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
+      <rect x={300} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
       <rect x={1260} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-      <rect x={1260} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
+      <rect x={1260} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
     </g>
   );
 };
