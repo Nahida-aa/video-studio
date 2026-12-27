@@ -127,23 +127,23 @@ export const Chapter02Scene: React.FC = () => {
           );
         })}
 
-        {/* 数字：无背景、无边框，出现后保留；翻面时切换到分解式 */}
+        {/* 数字：无背景、无边框，始终保留；讲解时在数字上方浮现 2×2 分解式 */}
         {POWERS.map((v, i) => {
           const appear = i === 0 ? prog(t, 0.3, 1.0) : prog(t, 6.0 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
           const cx = xOf(i), cy = yOf(i);
-          const fp = flipP(i);
-          const focus = focusOp(i);
+          const fp = flipP(i) * (1 - twoRowsP);
+          const focus = focusOp(i) * (1 - twoRowsP);
           return (
             <g key={v} opacity={appear}>
               <text
                 x={cx} y={cy} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.text}
                 fontSize={focus > 0.1 ? 104 : 96} textAnchor="middle" dominantBaseline="central"
-                fontFamily="DejaVu Serif, serif" opacity={1 - fp}
+                fontFamily="DejaVu Serif, serif"
               >{v}</text>
               {fp > 0 && (
                 <text
-                  x={cx} y={cy} fill={MATH_PALETTE.cyan}
-                  fontSize={DECOMP[i].length > 7 ? 34 : 50} textAnchor="middle" dominantBaseline="central"
+                  x={cx} y={cy - 100} fill={MATH_PALETTE.cyan}
+                  fontSize={DECOMP[i].length > 7 ? 30 : 36} textAnchor="middle" dominantBaseline="central"
                   fontFamily="DejaVu Serif, serif" opacity={fp}
                 >{DECOMP[i]}</text>
               )}
@@ -156,7 +156,7 @@ export const Chapter02Scene: React.FC = () => {
                     stroke={focus > 0.1 ? MATH_PALETTE.amber : "rgba(255,255,255,0.25)"} strokeWidth={2}
                   />
                   <text
-                    x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.sky200}
+                    x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
                     fontSize={focus > 0.1 ? 62 : 50} textAnchor="middle" dominantBaseline="central"
                     fontFamily="DejaVu Serif, serif"
                   >{COUNTS[i]}</text>
