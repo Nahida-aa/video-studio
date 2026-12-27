@@ -287,11 +287,21 @@ const ArcStage: React.FC<{ t: number }> = ({ t }) => {
   const op = interpolate(t, [0.3, 1.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const arcP = interpolate(t, [0.6, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const plusOp = interpolate(t, [2.0, 2.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // 箭头在弧线画完时出现，方向沿 Q 曲线终点切线 (130, 140)
+  const arrowOp = interpolate(t, [2.0, 2.25], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const tx = 130, ty = 140, tl = Math.hypot(tx, ty);
+  const ux = tx / tl, uy = ty / tl; // 终点切线单位向量
+  const tipX = 1090, tipY = 520, head = 22, spread = 0.5;
+  const backX = tipX - ux * head, backY = tipY - uy * head;
+  const wing1X = backX + uy * head * spread, wing1Y = backY - ux * head * spread;
+  const wing2X = backX - uy * head * spread, wing2Y = backY + ux * head * spread;
   return (
     <g opacity={op}>
       <text x={760} y={520} fill="#f0523a" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>
       <path d="M 830 520 Q 960 380 1090 520" fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
         strokeDasharray={420} strokeDashoffset={420 * (1 - arcP)} opacity={arcP} />
+      <path d={`M ${wing1X} ${wing1Y} L ${tipX} ${tipY} L ${wing2X} ${wing2Y}`}
+        fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" opacity={arrowOp} />
       <text x={960} y={380} fill={MATH_PALETTE.amber} fontSize={60} textAnchor="middle" fontFamily="DejaVu Serif, serif"
         opacity={interpolate(t, [1.6, 2.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>?</text>
       <text x={1160} y={520} fill="#8fd66f" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={plusOp}>+</text>
