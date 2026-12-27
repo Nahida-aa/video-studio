@@ -148,10 +148,12 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const RESULT_DONE = 5.6;
   const N_START = 6.14;           // 绝对 13.23s，字幕「成千上万道」开始
   const N_END = 9.28;             // 舞台结束 16.37s
-  const nProgress = Math.min(1, Math.max(0, (t - N_START) / (N_END - N_START)));
-  const n = Math.round(nProgress * 10000);
-  const nOp = interpolate(t, [N_START, N_START + 0.35], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const totalSec = t < N_START
+  const N_FADE_END = N_START + 0.2;
+  const nOp = interpolate(t, [N_START, N_FADE_END], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // 淡入期间 N 固定为 1，完全可见后才开始计数，保证第一次看到的就是 N = 1
+  const nProgress = Math.min(1, Math.max(0, (t - N_FADE_END) / (N_END - N_FADE_END)));
+  const n = Math.max(1, Math.round(nProgress * 10000));
+  const totalSec = t < N_FADE_END
     ? Math.min(1, Math.max(0, t / RESULT_DONE)) * SINGLE_SEC
     : SINGLE_SEC * n;
   // 时钟三针均由 totalSec 驱动，与左上角显示的时间严格一致
