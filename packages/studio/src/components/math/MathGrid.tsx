@@ -14,6 +14,8 @@ export const MATH_PALETTE = {
   emerald: "oklch(76.5% 0.177 163.223)",
   coral: "#fb7185",
   rosewater: "#f5e0dc",
+  sky200: "oklch(90.1% 0.058 230.902)", // tailwind sky-200
+  blue400: "oklch(70.7% 0.165 254.624)", // tailwind blue-400
   expFill: "rgba(56, 189, 248, 0.16)",
 } as const;
 

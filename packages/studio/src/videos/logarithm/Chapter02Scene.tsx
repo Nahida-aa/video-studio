@@ -18,18 +18,18 @@ const ROW_Y = 420;
 export const Chapter02Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
-  // 2 先在屏幕中央，14.67s「把它们排成一行」时平滑移到最左
+  // 2 先在屏幕中央，箭头出现之前（2.6–4.4s）就平滑移到最左 300
+  const moveLeftP = prog(t, 2.6, 4.4);
+  // 14.67s「把它们排成一行」时轻微错落的卡片归位到同一水平线
   const alignP = prog(t, 14.67, 16.0);
   const zoomP = prog(t, 34.1, 35.6);
   const scale = 1 - 0.1 * zoomP;
 
-  // 未对齐前：2 在中央 960，4/8/16/32/64 依次从右侧滑入并向右排开；
-  // 对齐阶段（「排成一行」）整排左移，2 从中央走到最左 300。
-  const yOf = (i: number) => ROW_Y + (1 - alignP) * (i === 0 ? 0 : (i % 2 ? -18 : 18));
+  const yOf = (i: number) => ROW_Y + (1 - alignP) * (i === 0 ? 0 : (i % 2 ? -16 : 16));
   const xOf = (i: number) => {
-    const arrive = i === 0 ? 1 : prog(t, 6.0 + (i - 1) * 1.05, 6.9 + (i - 1) * 1.05);
-    const pre = 960 + i * 255 + (1 - arrive) * 260;
-    return pre + (ROW_X[i] - pre) * alignP;
+    if (i === 0) return 960 + (ROW_X[0] - 960) * moveLeftP;
+    const arrive = prog(t, 6.0 + (i - 1) * 1.05, 6.9 + (i - 1) * 1.05);
+    return ROW_X[i] + (1 - arrive) * 300;
   };
 
   // 弧线 ×2 箭头：逐张卡滑入时画出（弧长同步，箭头贴合前端）
@@ -72,15 +72,16 @@ export const Chapter02Scene: React.FC = () => {
           // 翻面显示分解式时箭头淡出，避免与文字碰撞（×2 关系在生长与对齐阶段已充分展示）
           const p = arcP(k + 1) * (1 - Math.max(flipP(k), flipP(k + 1)));
           if (p <= 0) return null;
-          const x1 = xOf(k) + 90;
-          const x2 = xOf(k + 1) - 90;
-          const y1 = yOf(k);
-          const y2 = yOf(k + 1);
-          if (x2 - x1 < 40) return null;
+          // 起落点都在数字顶部，横跨两个数字中心附近，弧线更舒展
+          const x1 = xOf(k) + 12;
+          const x2 = xOf(k + 1) - 12;
+          const y1 = yOf(k) - 62;
+          const y2 = yOf(k + 1) - 62;
+          if (x2 - x1 < 60) return null;
           // 二次贝塞尔：控制点在中点上方，形成向右上弯再落下的弧
-          const P0 = { x: x1, y: y1 + 6 };
-          const P1 = { x: (x1 + x2) / 2, y: Math.min(y1, y2) - 110 };
-          const P2 = { x: x2, y: y2 + 6 };
+          const P0 = { x: x1, y: y1 };
+          const P1 = { x: (x1 + x2) / 2, y: Math.min(y1, y2) - 145 };
+          const P2 = { x: x2, y: y2 };
           const bez = (s: number) => ({
             x: (1 - s) ** 2 * P0.x + 2 * (1 - s) * s * P1.x + s ** 2 * P2.x,
             y: (1 - s) ** 2 * P0.y + 2 * (1 - s) * s * P1.y + s ** 2 * P2.y,
@@ -110,16 +111,16 @@ export const Chapter02Scene: React.FC = () => {
             <g key={`arrow-${k}`}>
               <path
                 d={`M ${P0.x} ${P0.y} Q ${P1.x} ${P1.y} ${P2.x} ${P2.y}`}
-                fill="none" stroke={MATH_PALETTE.amber} strokeWidth={3} strokeLinecap="round"
+                fill="none" stroke={MATH_PALETTE.blue400} strokeWidth={3} strokeLinecap="round"
                 strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - p)}
               />
               <path
                 d={`M ${w1x} ${w1y} L ${tipX} ${tipY} L ${w2x} ${w2y}`}
-                fill="none" stroke={MATH_PALETTE.amber} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
+                fill="none" stroke={MATH_PALETTE.blue400} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
               />
               <text
-                x={(x1 + x2) / 2} y={Math.min(y1, y2) - 72}
-                fill={MATH_PALETTE.amber} fontSize={24} textAnchor="middle"
+                x={(x1 + x2) / 2} y={Math.min(y1, y2) - 80}
+                fill={MATH_PALETTE.blue400} fontSize={24} textAnchor="middle"
                 fontFamily="DejaVu Serif, serif" opacity={p}
               >×2</text>
             </g>
@@ -155,7 +156,7 @@ export const Chapter02Scene: React.FC = () => {
                     stroke={focus > 0.1 ? MATH_PALETTE.amber : "rgba(255,255,255,0.25)"} strokeWidth={2}
                   />
                   <text
-                    x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.green}
+                    x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.sky200}
                     fontSize={focus > 0.1 ? 62 : 50} textAnchor="middle" dominantBaseline="central"
                     fontFamily="DejaVu Serif, serif"
                   >{COUNTS[i]}</text>
@@ -171,7 +172,7 @@ export const Chapter02Scene: React.FC = () => {
 
         <g opacity={twoRowsP}>
           <text x={960} y={790} fill={MATH_PALETTE.muted} fontSize={32} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
-            上面是<tspan fill={MATH_PALETTE.text}>真正的数字</tspan>，下面是<tspan fill={MATH_PALETTE.green}>小小的计数数</tspan>
+            上面是<tspan fill={MATH_PALETTE.text}>真正的数字</tspan>，下面是<tspan fill={MATH_PALETTE.sky200}>小小的计数数</tspan>
           </text>
         </g>
       </svg>
