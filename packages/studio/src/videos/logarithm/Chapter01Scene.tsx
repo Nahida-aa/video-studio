@@ -164,6 +164,35 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   const underline2Y = partialY(partials.length - 1) + DESC + GAP;
   const resultY = underline2Y + GAP + ASC;  // 最终结果基线
 
+  const resultOp = interpolate(t, [4.8, 5.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // 幽灵余像：与参考视频一致，结果完成后才出现向右上角层叠的「同一道乘法」淡影
+  const ghostOp = interpolate(t, [5.6, 6.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+
+  /** 完整的竖式（同一道 372×845），既用于主画面，也用于幽灵余像 */
+  const stack = (ghost: boolean) => (
+    <g>
+      <text x={rightEdge} y={b0} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
+      <text x={rightEdge} y={b1} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
+      <text x={rightEdge - 120} y={b1} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
+      <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
+      {partials.map((v, i) => (
+        <text key={i} x={rightEdge - i * 36} y={partialY(i)} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.text}
+          fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif"
+          opacity={ghost ? 1 : interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>
+          {v.toLocaleString("en-US")}
+        </text>
+      ))}
+      <line x1={rightEdge - 380} y1={underline2Y} x2={rightEdge + 10}
+        y2={underline2Y} stroke={MATH_PALETTE.muted} strokeWidth={3}
+        opacity={ghost ? 1 : interpolate(t, [4.2, 4.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+      <text x={rightEdge} y={resultY} fill={ghost ? MATH_PALETTE.muted : MATH_PALETTE.amber}
+        fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif"
+        opacity={ghost ? 1 : resultOp}>
+        314,340
+      </text>
+    </g>
+  );
+
   return (
     <g>
       <text x={1780} y={130} fill={MATH_PALETTE.amber} fontSize={44} textAnchor="end" fontFamily="DejaVu Serif, serif">1614</text>
@@ -176,38 +205,17 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
         })}
         <line x1={0} y1={0} x2={Math.sin(clockAngle * Math.PI / 180) * 48} y2={-Math.cos(clockAngle * Math.PI / 180) * 48} strokeWidth={4} strokeLinecap="round" />
       </g>
-      {/* 幽灵余像：之前算过的乘法堆叠 */}
-      {Array.from({ length: 5 }).map((_, i) => (
-        <g key={i} opacity={0.06 + i * 0.015} transform={`translate(${140 + i * 22} ${120 + i * 10})`}>
-          <text fill={MATH_PALETTE.muted} fontSize={22} fontStyle="italic" fontFamily="DejaVu Serif, serif">{`${(i + 1) * 372} × 845`}</text>
-          <text y={40} fill={MATH_PALETTE.muted} fontSize={22} fontStyle="italic" fontFamily="DejaVu Serif, serif">{((i + 1) * 314340).toLocaleString("en-US")}</text>
+      {/* 幽灵余像：结果完成后，同一道乘法向右上层叠，表示重复了成千上万道 */}
+      {Array.from({ length: 6 }).map((_, i) => (
+        <g key={i} opacity={ghostOp * (0.04 + i * 0.012)} transform={`translate(${36 * (i + 1)} ${-26 * (i + 1)})`}>
+          {stack(true)}
         </g>
       ))}
-      {/* 竖式 */}
-      <text x={rightEdge} y={b0} fill={MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">372</text>
-      <text x={rightEdge} y={b1} fill={MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">845</text>
-      <text x={rightEdge - 120} y={b1} fill={MATH_PALETTE.text} fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif">×</text>
-      <line x1={rightEdge - 380} y1={underlineY} x2={rightEdge + 10} y2={underlineY} stroke={MATH_PALETTE.muted} strokeWidth={3} />
-      {partials.map((v, i) => {
-        const op = interpolate(t, [0.8 + i * 0.9, 1.5 + i * 0.9], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-        return (
-          <text key={i} x={rightEdge - i * 36} y={partialY(i)} fill={MATH_PALETTE.text}
-            fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif" opacity={op}>
-            {v.toLocaleString("en-US")}
-          </text>
-        );
-      })}
-      <line x1={rightEdge - 380} y1={underline2Y} x2={rightEdge + 10}
-        y2={underline2Y} stroke={MATH_PALETTE.muted} strokeWidth={3}
-        opacity={interpolate(t, [4.2, 4.8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
-      <text x={rightEdge} y={resultY} fill={MATH_PALETTE.amber}
-        fontSize={NUM_FONT} textAnchor="end" fontFamily="DejaVu Serif, serif"
-        opacity={interpolate(t, [4.8, 5.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>
-        314,340
-      </text>
-      {/* N 计数：成千上万道 */}
-      <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif">
-        N = {Math.round(Math.min(10000, Math.max(0, (t - 4) / 3.5 * 100)) * 100).toLocaleString("en-US")}
+      {/* 主竖式 */}
+      {stack(false)}
+      {/* N 计数：结果出来后才开始增长，成千上万道 */}
+      <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif" opacity={resultOp}>
+        N = {Math.round(Math.min(10000, Math.max(0, (t - 4.8) / 3.5 * 100)) * 100).toLocaleString("en-US")}
       </text>
     </g>
   );
