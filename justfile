@@ -66,6 +66,10 @@ studio-say text out="tmp/voice_test/line.wav" *args:
 studio-tts md="narration/logarithm/part1.md" out-dir="public/audio/logarithm/part1" *args:
     cd packages/studio && bun scripts/tts.ts --narration "{{md}}" --ref assets/voice/fixed-ref.wav --out-dir "{{out-dir}}" {{args}}
 
+# 从 audio.json 重新生成字幕与音频时间轴（subtitles.ts / audio-track.ts）
+studio-timeline:
+    python3 packages/studio/scripts/gen_subtitles.py
+
 # 语音后处理体检/修复（去首尾静音、压超长停顿）
 # just studio-audio-fix tmp/voice_test/line01.wav [--out ...] [--max-pause 0.6]
 studio-audio-fix in *args:
