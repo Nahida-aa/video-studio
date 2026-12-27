@@ -90,7 +90,7 @@ export const Chapter01Scene: React.FC = () => {
 /**
  * 舞台 1：中心一行演示 372 × 845 = 314,340。
  * 答案在字幕「答案立刻」发音时（≈4.30s）唰地跳出，用黄色；
- * 同时左上角出现青绿色 t = 0.01s（现代计算，对比舞台 2 的 1614 年 t≈4.4h）。
+ * 同时左上角出现青绿色 t = 0.01s（现代计算，对比舞台 2 的 1614 年单题 ~40s）。
  */
 const RESULT_AT = 4.30;
 
@@ -142,8 +142,20 @@ const ModernStage: React.FC<{ t: number }> = ({ t }) => {
 
 /** 舞台 2：1614 年手算竖式（372×845），时钟、t≈xh、逐行部分积、幽灵余像、N。 */
 const ManualStage: React.FC<{ t: number }> = ({ t }) => {
-  const hour = Math.min(4.4, Math.max(0, t / 7.5 * 4.4));
-  const clockAngle = hour / 12 * 360;
+  // 单道 372×845 手算约 40 秒；N 出现后累计时间 = 单题耗时 × N。
+  const SINGLE_SEC = 40;
+  const RESULT_DONE = 5.6;
+  const nProgress = Math.min(1, Math.max(0, (t - RESULT_DONE) / 3.5));
+  const n = Math.round(nProgress * 10000);
+  const totalSec = t < RESULT_DONE
+    ? Math.min(1, Math.max(0, t / RESULT_DONE)) * SINGLE_SEC
+    : SINGLE_SEC * n;
+  const clockAngle = totalSec / (12 * 3600) * 360;
+  const timeLabel = totalSec < 60
+    ? `t ≈ ${Math.round(totalSec)} s`
+    : totalSec < 3600
+      ? `t ≈ ${(totalSec / 60).toFixed(1)} min`
+      : `t ≈ ${(totalSec / 3600).toFixed(1)} h`;
   const partials = [1860, 1488, 2976]; // 372×5, 372×4, 372×8（逐位错位）
   const rightEdge = 1180;
   const topY = 300; // 整体上移，给底部结果和字幕留出间隙
@@ -196,7 +208,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   return (
     <g>
       <text x={1780} y={130} fill={MATH_PALETTE.amber} fontSize={44} textAnchor="end" fontFamily="DejaVu Serif, serif">1614</text>
-      <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={40} fontFamily="DejaVu Serif, serif">t ≈ {hour.toFixed(1)} h</text>
+      <text x={140} y={130} fill={MATH_PALETTE.emerald} fontSize={40} fontFamily="DejaVu Serif, serif">{timeLabel}</text>
       <g transform="translate(1740 250)" stroke="#b7bcc6" fill="none">
         <circle r={70} strokeWidth={3} />
         {Array.from({ length: 12 }).map((_, i) => {
@@ -215,7 +227,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
       {stack(false)}
       {/* N 计数：结果出来后才开始增长，成千上万道 */}
       <text x={140} y={980} fill={MATH_PALETTE.cyan} fontSize={34} fontFamily="DejaVu Serif, serif" opacity={resultOp}>
-        N = {Math.round(Math.min(10000, Math.max(0, (t - 4.8) / 3.5 * 100)) * 100).toLocaleString("en-US")}
+        N = {n.toLocaleString("en-US")}
       </text>
     </g>
   );
