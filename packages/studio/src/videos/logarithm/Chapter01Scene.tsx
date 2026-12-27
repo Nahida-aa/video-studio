@@ -12,12 +12,10 @@ const at = (sec: number) => sec * F;
  * 关键数字统一用 372 × 845 = 314,340（与原视频一致）。
  */
 const STAGES = [
-  { id: "modern", start: 0, end: 5.83 },          // 我们每天都在做乘法 / 输入两个数答案立刻出来
-  { id: "manual", start: 5.83, end: 15.91 },      // 四百年前手算大半天 / 成千上万道
-  { id: "question", start: 15.91, end: 25.06 },   // 开始问：能否把乘法变加法
-  { id: "compare", start: 25.06, end: 31.57 },    // 举个例子：加法轻松、乘法痛苦
-  { id: "arc", start: 31.57, end: 35.05 },        // 那么一个怎么变成另一个
-  { id: "title", start: 35.05, end: 36.58 },      // 我们来一探究竟
+  { id: "modern", start: 0, end: 5.59 },          // 我们一直在做乘法 / 输入两个数答案就显示出来
+  { id: "manual", start: 5.59, end: 15.67 },      // 四百年前手算大半天 / 成千上万道
+  { id: "bridge", start: 15.67, end: 34.81 },     // 同一个 ×→+ 基础画面：问号 → 进度条对比 → 箭头卡住
+  { id: "title", start: 34.81, end: 36.53 },      // 我们来一探究竟
 ] as const;
 
 type StageId = (typeof STAGES)[number]["id"];
@@ -54,27 +52,17 @@ export const Chapter01Scene: React.FC = () => {
       </div>
 
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        {/* ===== 舞台 2：1614 手算竖式（7.09–16.37s） ===== */}
+        {/* ===== 舞台 2：1614 手算竖式（5.59–15.67s） ===== */}
         <g opacity={stageOpacity("manual")}>
           <ManualStage t={stageT("manual")} />
         </g>
 
-        {/* ===== 舞台 3：问号（16.37–24s） ===== */}
-        <g opacity={stageOpacity("question")}>
-          <QuestionStage t={stageT("question")} />
+        {/* ===== 舞台 3：×→+ 连续基础画面（15.67–34.81s） ===== */}
+        <g opacity={stageOpacity("bridge")}>
+          <BridgeStage t={stageT("bridge")} />
         </g>
 
-        {/* ===== 舞台 4：加法 vs 乘法分屏（24–29.27s） ===== */}
-        <g opacity={stageOpacity("compare")}>
-          <CompareStage t={stageT("compare")} />
-        </g>
-
-        {/* ===== 舞台 5：×→+ 手绘弧线（29.27–33.37s） ===== */}
-        <g opacity={stageOpacity("arc")}>
-          <ArcStage t={stageT("arc")} />
-        </g>
-
-        {/* ===== 舞台 6：标题（33.37–35.25s） ===== */}
+        {/* ===== 舞台 4：标题（34.81–36.53s） ===== */}
         <g opacity={stageOpacity("title")}>
           <text x={960} y={540} fill={MATH_PALETTE.text} fontSize={96} textAnchor="middle"
             fontFamily="Noto Sans CJK SC, sans-serif" letterSpacing="0.12em"
@@ -89,15 +77,15 @@ export const Chapter01Scene: React.FC = () => {
 
 /**
  * 舞台 1：中心一行演示 372 × 845 = 314,340。
- * 答案在字幕「答案立刻」发音时（≈4.30s）唰地跳出，用黄色；
+ * 答案在字幕「答案就显示出来了」发音时（≈3.35s）唰地跳出，用黄色；
  * 同时左上角出现青绿色 t = 0.01s（现代计算，对比舞台 2 的 1614 年单题 ~40s）。
  */
-const RESULT_AT = 4.12;
+const RESULT_AT = 3.35;
 
 const TYPE_TEXT = "372 × 845 = ";
-const TYPE_START = 0.2;
-// 打字速度对齐「输入两个数」发音：相对 0→1.16s，字符逐个出现。
-const TYPE_END = 1.16;
+const TYPE_START = 0.5;
+// 打字对齐「输入两个数」（2.04s 起）逐个出现。
+const TYPE_END = 2.4;
 
 const ModernStage: React.FC<{ t: number }> = ({ t }) => {
   const resultP = interpolate(t, [RESULT_AT, RESULT_AT + 0.22], [0, 1], {
@@ -254,46 +242,31 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-const QuestionStage: React.FC<{ t: number }> = ({ t }) => {
-  const op = interpolate(t, [0.4, 1.2], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  return (
-    <g opacity={op}>
-      <text x={960} y={420} fill={MATH_PALETTE.amber} fontSize={110} textAnchor="middle" fontFamily="DejaVu Serif, serif">?</text>
-      <text x={960} y={520} fill={MATH_PALETTE.text} fontSize={46} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
-        乘法 <tspan fill={MATH_PALETTE.amber}>→</tspan> 加法？
-      </text>
-    </g>
-  );
-};
+/**
+ * 连续基础画面：左栏 ×、右栏 +，一条弧线箭头从左引向右。
+ * 三个阶段在同一画布叠加，不切舞台：
+ *   0–9.15s「问号」：纸堆升起问号 + 中央「乘法 → 加法？」闪烁；
+ *   9.15–15.66s「对比」：进度条画到对应符号下面（+ 瞬间走完，× 慢慢挪）；
+ *   15.66–19.14s「卡住」：箭头走到一半停住，前端冒出问号。
+ */
+const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
+  const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+  const prog = (a: number, b: number) => interpolate(t, [a, b], [0, 1], clamp);
+  const qOut = 1 - prog(8.6, 9.15);
+  const cIn = prog(9.15, 9.7), cOut = 1 - prog(15.1, 15.66);
+  const compOp = cIn * cOut;
+  const arcStageP = prog(15.66, 16.5);
 
-const CompareStage: React.FC<{ t: number }> = ({ t }) => {
-  const op = interpolate(t, [0.3, 1.1], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const addP = interpolate(t, [0.8, 2.4], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const mulP = interpolate(t, [1.2, 5.3], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  return (
-    <g opacity={op}>
-      <line x1={960} y1={560} x2={960} y2={820} stroke="rgba(255,255,255,0.15)" strokeWidth={2} />
-      <text x={480} y={620} fill={MATH_PALETTE.green} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
-      <text x={1440} y={620} fill={MATH_PALETTE.coral} fontSize={38} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
-      <rect x={300} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-      <rect x={300} y={700} width={360 * addP} height={20} rx={10} fill={MATH_PALETTE.green} />
-      <rect x={1260} y={700} width={360} height={20} rx={10} fill="rgba(255,255,255,0.08)" />
-      <rect x={1260} y={700} width={360 * mulP} height={20} rx={10} fill={MATH_PALETTE.coral} />
-    </g>
-  );
-};
-
-const ArcStage: React.FC<{ t: number }> = ({ t }) => {
-  const op = interpolate(t, [0.15, 0.6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const arcP = interpolate(t, [0.2, 2.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const plusOp = interpolate(t, [1.9, 2.5], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-
-  // 箭头始终贴合 dash 揭示的曲线前端：按弧长采样 Q 曲线，与 strokeDashoffset 用同一进度
-  const P0 = { x: 830, y: 520 }, P1 = { x: 960, y: 380 }, P2 = { x: 1090, y: 520 };
+  // 基础弧线：起于 × 右缘、落于 + 左缘，控制点抬高形成舒展的弧
+  const P0 = { x: 660, y: 430 }, P1 = { x: 960, y: 250 }, P2 = { x: 1260, y: 430 };
   const bez = (s: number) => ({
     x: (1 - s) ** 2 * P0.x + 2 * (1 - s) * s * P1.x + s ** 2 * P2.x,
     y: (1 - s) ** 2 * P0.y + 2 * (1 - s) * s * P1.y + s ** 2 * P2.y,
   });
+  // 问号阶段箭头来回闪烁；对比阶段停在半途；最后走到一半卡住
+  const flicker = 0.42 + 0.1 * Math.sin(t * 5.5);
+  const arcP = Math.min(0.52, flicker + arcStageP * (0.52 - flicker));
+
   const SAMPLES = 100;
   const pts = Array.from({ length: SAMPLES + 1 }, (_, i) => bez(i / SAMPLES));
   const cum = [0];
@@ -304,31 +277,77 @@ const ArcStage: React.FC<{ t: number }> = ({ t }) => {
   const targetLen = arcP * totalLen;
   let seg = 1;
   while (seg < SAMPLES && cum[seg] < targetLen) seg++;
-  const segLen = cum[seg] - cum[seg - 1] || 1;
-  const frac = (targetLen - cum[seg - 1]) / segLen;
+  const frac = (targetLen - cum[seg - 1]) / (cum[seg] - cum[seg - 1] || 1);
   const tipX = pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * frac;
   const tipY = pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * frac;
-  const dx = pts[seg].x - pts[seg - 1].x;
-  const dy = pts[seg].y - pts[seg - 1].y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len, uy = dy / len;
+  const dx = pts[seg].x - pts[seg - 1].x, dy = pts[seg].y - pts[seg - 1].y;
+  const dlen = Math.hypot(dx, dy) || 1;
+  const ux = dx / dlen, uy = dy / dlen;
   const head = 22, spread = 0.5;
-  const backX = tipX - ux * head, backY = tipY - uy * head;
-  const wing1X = backX + uy * head * spread, wing1Y = backY - ux * head * spread;
-  const wing2X = backX - uy * head * spread, wing2Y = backY + ux * head * spread;
+  const wing1X = tipX - ux * head + uy * head * spread;
+  const wing1Y = tipY - uy * head - ux * head * spread;
+  const wing2X = tipX - ux * head - uy * head * spread;
+  const wing2Y = tipY - uy * head + ux * head * spread;
+
+  // 对比进度条：+ 下瞬间走完，× 下慢慢挪
+  const addP = prog(9.5, 10.6);
+  const mulP = prog(9.8, 15.4);
+  // 卡住的问号在箭头前端弹出
+  const stuckQ = prog(16.4, 16.9);
 
   return (
-    <g opacity={op}>
-      <text x={760} y={520} fill="#f0523a" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>
-      <path d="M 830 520 Q 960 380 1090 520" fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
-        strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - arcP)} opacity={arcP > 0 ? 1 : 0} />
-      {/* 带箭头的曲线从一开始就在射向 +，箭头随弧线前端推进 */}
+    <g opacity={prog(0, 0.6) * (1 - prog(18.7, 19.14))}>
+      {/* 基础：左右两个符号 + 弧线箭头（箭头从一开始就能看见） */}
+      <text x={560} y={430} fill="#f0523a" fontSize={150} textAnchor="middle" dominantBaseline="central"
+        fontFamily="DejaVu Serif, serif">×</text>
+      <text x={1360} y={430} fill="#8fd66f" fontSize={150} textAnchor="middle" dominantBaseline="central"
+        fontFamily="DejaVu Serif, serif">+</text>
+      <path d="M 660 430 Q 960 250 1260 430" fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round"
+        strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - arcP)} />
       <path d={`M ${wing1X} ${wing1Y} L ${tipX} ${tipY} L ${wing2X} ${wing2Y}`}
-        fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round"
-        opacity={arcP > 0 ? 1 : 0} />
-      <text x={960} y={380} fill={MATH_PALETTE.amber} fontSize={60} textAnchor="middle" fontFamily="DejaVu Serif, serif"
-        opacity={interpolate(t, [1.4, 2.0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}>?</text>
-      <text x={1160} y={520} fill="#8fd66f" fontSize={130} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={plusOp}>+</text>
+        fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+
+      {/* 阶段 A：纸堆上方升起问号，中央浮出「乘法 → 加法？」，箭头来回闪烁 */}
+      <g opacity={qOut}>
+        <g opacity={prog(0.2, 0.8)}>
+          {[0, 1, 2].map((i) => (
+            <rect key={i} x={860 - i * 10} y={776 - i * 22} width={200 + i * 20} height={20} rx={3}
+              fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.22)" strokeWidth={1} />
+          ))}
+        </g>
+        <text x={960} y={780 - 450 * prog(0.3, 1.6)} fill={MATH_PALETTE.amber} fontSize={110}
+          textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
+          opacity={prog(0.3, 1.1)}>?</text>
+        <text x={960} y={170} fill={MATH_PALETTE.text} fontSize={52} textAnchor="middle"
+          fontFamily="Noto Sans CJK SC, sans-serif" opacity={prog(1.0, 1.8)}>
+          乘法 <tspan fill={MATH_PALETTE.amber} opacity={0.55 + 0.45 * Math.sin(t * 6)}>→</tspan> 加法？
+        </text>
+      </g>
+
+      {/* 阶段 B：进度条画在对应符号下面，配简短竖式行数对比 */}
+      <g opacity={compOp}>
+        <text x={1360} y={610} fill={MATH_PALETTE.green} fontSize={32} textAnchor="middle"
+          fontFamily="Noto Sans CJK SC, sans-serif">加法 · 几秒</text>
+        <rect x={1220} y={640} width={280} height={18} rx={9} fill="rgba(255,255,255,0.08)" />
+        <rect x={1220} y={640} width={280 * addP} height={18} rx={9} fill={MATH_PALETTE.green} />
+        <text x={1360} y={726} fill={MATH_PALETTE.green} fontSize={34} textAnchor="middle"
+          fontFamily="DejaVu Serif, serif" opacity={addP}>372 + 845 = 1,217</text>
+
+        <text x={560} y={610} fill={MATH_PALETTE.coral} fontSize={32} textAnchor="middle"
+          fontFamily="Noto Sans CJK SC, sans-serif">乘法 · 大半天</text>
+        <rect x={420} y={640} width={280} height={18} rx={9} fill="rgba(255,255,255,0.08)" />
+        <rect x={420} y={640} width={280 * mulP} height={18} rx={9} fill={MATH_PALETTE.coral} />
+        {["1,860", "1,488", "2,976", "…"].map((row, i) => (
+          <text key={row} x={560} y={710 + i * 44} fill={MATH_PALETTE.coral} fontSize={30}
+            textAnchor="middle" fontFamily="DejaVu Serif, serif"
+            opacity={prog(10.0 + i * 1.3, 10.4 + i * 1.3)}>{row}</text>
+        ))}
+      </g>
+
+      {/* 阶段 C：箭头走到一半卡住，前端冒出问号 */}
+      <text x={tipX + 10} y={tipY - 34} fill={MATH_PALETTE.amber} fontSize={72}
+        textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
+        opacity={stuckQ}>?</text>
     </g>
   );
 };
