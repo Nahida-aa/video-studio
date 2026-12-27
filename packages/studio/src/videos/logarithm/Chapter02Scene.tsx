@@ -11,41 +11,36 @@ const POWERS = [2, 4, 8, 16, 32, 64];
 const COUNTS = [1, 2, 3, 4, 5, 6];
 const DECOMP = ["2", "2×2", "2×2×2", "2⁴", "2⁵", "2⁶"];
 
-/** 六张卡片的中心 x 坐标（对齐水平线后）；2 起始在中央 960，之后被推到最左。 */
+/** 对齐到水平线后的六个数字中心 x；2 从中央 960 出发，在「排成一行」阶段左移到 300。 */
 const ROW_X = [300, 564, 828, 1092, 1356, 1620];
-const ROW_Y = 430;
-const CARD_W = 190, CARD_H = 160;
+const ROW_Y = 420;
 
 export const Chapter02Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
-  // 逐步出现：0=2 起手，1..5 依次滑入 4/8/16/32/64
-  // 对齐行：14.67s 起六张卡收束到同一水平线（此前按「从右滑入排开」略带弧度/台阶）
+  // 2 先在屏幕中央，14.67s「把它们排成一行」时平滑移到最左
   const alignP = prog(t, 14.67, 16.0);
-  // 拉远定格：34.10s 起整组略微缩小，强调「两行」
   const zoomP = prog(t, 34.1, 35.6);
   const scale = 1 - 0.1 * zoomP;
 
-  // 未对齐前：2 居中，后续卡片从右侧依次滑入并排开（间隔略宽、略带错落）
-  const looseX = (i: number) => 960 + (i - 2.5) * 255;
-  const baseY = (i: number) => ROW_Y + (1 - alignP) * (i === 0 ? 0 : (i % 2 ? -18 : 18));
-  const baseX = (i: number) => {
+  // 未对齐前：2 在中央 960，4/8/16/32/64 依次从右侧滑入并向右排开；
+  // 对齐阶段（「排成一行」）整排左移，2 从中央走到最左 300。
+  const yOf = (i: number) => ROW_Y + (1 - alignP) * (i === 0 ? 0 : (i % 2 ? -18 : 18));
+  const xOf = (i: number) => {
     const arrive = i === 0 ? 1 : prog(t, 6.0 + (i - 1) * 1.05, 6.9 + (i - 1) * 1.05);
-    // 新卡从右侧滑入到 looseX，对齐阶段整排左推到 ROW_X
-    const pre = looseX(i) + (1 - arrive) * 240;
+    const pre = 960 + i * 255 + (1 - arrive) * 260;
     return pre + (ROW_X[i] - pre) * alignP;
   };
 
-  // ×2 印章 / 箭头：逐张卡滑入时点亮（不依赖对齐）
-  const stampP = (i: number) => prog(t, 5.9 + (i - 1) * 1.05, 6.6 + (i - 1) * 1.05);
+  // 弧线 ×2 箭头：逐张卡滑入时画出（弧长同步，箭头贴合前端）
+  const arcP = (i: number) => prog(t, 5.9 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
 
-  // 尺子与计数 1..6：16.85s 起逐一下垂写下
+  // 小尺子与计数 1..6：16.85s 起逐一下垂写下
   const rulerP = (i: number) => prog(t, 16.85 + i * 0.55, 17.45 + i * 0.55);
 
   // 翻面演示：4→2, 8→3, 16→4, 32→5, 64→6
   const flipAt = [null, 22.09, 25.48, 29.02, 30.25, 31.48] as const;
   const flipP = (i: number) => (flipAt[i] === null ? 0 : prog(t, flipAt[i]!, flipAt[i]! + 0.55));
-  /** 高亮当前正在讲解的计数（翻面后保持淡亮，避免元素消失） */
   const focusOp = (i: number) => {
     const at = flipAt[i];
     if (at === null) return 0;
@@ -66,74 +61,101 @@ export const Chapter02Scene: React.FC = () => {
         viewBox="0 0 1920 1080"
         style={{ position: "absolute", inset: 0, transform: `scale(${scale})`, transformOrigin: "960px 520px" }}
       >
-        {/* 2 起手：先居中一张卡 + 右下角 ×2 小印章 */}
         <g opacity={prog(t, 0.2, 0.8) * (1 - prog(t, 5.8, 6.8))}>
           <text x={960} y={210} fill={MATH_PALETTE.muted} fontSize={36} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
             从一个数的幂开始
           </text>
         </g>
 
-        {/* 对齐后卡片之间的 ×2 箭头，逐次点亮 */}
+        {/* 弧线箭头：从左侧数字向右上方弯到右侧数字，箭头随绘制前端推进 */}
         {Array.from({ length: 5 }).map((_, k) => {
-          const p = stampP(k + 1);
-          const x1 = baseX(k) + CARD_W / 2 + 8;
-          const x2 = baseX(k + 1) - CARD_W / 2 - 8;
-          if (x2 - x1 < 24) return null;
-          const y = baseY(k) + 4;
+          // 翻面显示分解式时箭头淡出，避免与文字碰撞（×2 关系在生长与对齐阶段已充分展示）
+          const p = arcP(k + 1) * (1 - Math.max(flipP(k), flipP(k + 1)));
+          if (p <= 0) return null;
+          const x1 = xOf(k) + 90;
+          const x2 = xOf(k + 1) - 90;
+          const y1 = yOf(k);
+          const y2 = yOf(k + 1);
+          if (x2 - x1 < 40) return null;
+          // 二次贝塞尔：控制点在中点上方，形成向右上弯再落下的弧
+          const P0 = { x: x1, y: y1 + 6 };
+          const P1 = { x: (x1 + x2) / 2, y: Math.min(y1, y2) - 110 };
+          const P2 = { x: x2, y: y2 + 6 };
+          const bez = (s: number) => ({
+            x: (1 - s) ** 2 * P0.x + 2 * (1 - s) * s * P1.x + s ** 2 * P2.x,
+            y: (1 - s) ** 2 * P0.y + 2 * (1 - s) * s * P1.y + s ** 2 * P2.y,
+          });
+          const SAMPLES = 60;
+          const pts = Array.from({ length: SAMPLES + 1 }, (_, j) => bez(j / SAMPLES));
+          const cum = [0];
+          for (let j = 1; j <= SAMPLES; j++) {
+            cum.push(cum[j - 1] + Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y));
+          }
+          const totalLen = cum[SAMPLES];
+          const target = p * totalLen;
+          let seg = 1;
+          while (seg < SAMPLES && cum[seg] < target) seg++;
+          const frac = (target - cum[seg - 1]) / (cum[seg] - cum[seg - 1] || 1);
+          const tipX = pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * frac;
+          const tipY = pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * frac;
+          const dx = pts[seg].x - pts[seg - 1].x;
+          const dy = pts[seg].y - pts[seg - 1].y;
+          const dl = Math.hypot(dx, dy) || 1;
+          const ux = dx / dl, uy = dy / dl;
+          const head = 15, spread = 0.5;
+          const bx = tipX - ux * head, by = tipY - uy * head;
+          const w1x = bx + uy * head * spread, w1y = by - ux * head * spread;
+          const w2x = bx - uy * head * spread, w2y = by + ux * head * spread;
           return (
-            <g key={`arrow-${k}`} opacity={p}>
-              <line x1={x1} y1={y} x2={x2 - 12} y2={y} stroke={MATH_PALETTE.amber} strokeWidth={3} strokeLinecap="round" />
-              <path d={`M ${x2 - 18} ${y - 8} L ${x2} ${y} L ${x2 - 18} ${y + 8}`} fill="none" stroke={MATH_PALETTE.amber} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-              <text x={(x1 + x2) / 2} y={y - 18} fill={MATH_PALETTE.amber} fontSize={24} textAnchor="middle" fontFamily="DejaVu Serif, serif">×2</text>
+            <g key={`arrow-${k}`}>
+              <path
+                d={`M ${P0.x} ${P0.y} Q ${P1.x} ${P1.y} ${P2.x} ${P2.y}`}
+                fill="none" stroke={MATH_PALETTE.amber} strokeWidth={3} strokeLinecap="round"
+                strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - p)}
+              />
+              <path
+                d={`M ${w1x} ${w1y} L ${tipX} ${tipY} L ${w2x} ${w2y}`}
+                fill="none" stroke={MATH_PALETTE.amber} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
+              />
+              <text
+                x={(x1 + x2) / 2} y={Math.min(y1, y2) - 72}
+                fill={MATH_PALETTE.amber} fontSize={24} textAnchor="middle"
+                fontFamily="DejaVu Serif, serif" opacity={p}
+              >×2</text>
             </g>
           );
         })}
 
-        {/* 六张卡片：出现后保留，翻面显示 2×2… 的展开 */}
+        {/* 数字：无背景、无边框，出现后保留；翻面时切换到分解式 */}
         {POWERS.map((v, i) => {
           const appear = i === 0 ? prog(t, 0.3, 1.0) : prog(t, 6.0 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
-          const cx = baseX(i), cy = baseY(i);
+          const cx = xOf(i), cy = yOf(i);
           const fp = flipP(i);
           const focus = focusOp(i);
           return (
             <g key={v} opacity={appear}>
-              {/* 卡片本体（轻微旋转在对齐时归零） */}
-              <g transform={`translate(${cx} ${cy}) rotate(${(1 - alignP) * (i === 0 ? 0 : (i % 2 ? -3 : 3))})`}>
-                <rect
-                  x={-CARD_W / 2} y={-CARD_H / 2} width={CARD_W} height={CARD_H} rx={16}
-                  fill="#171d2b" stroke={focus > 0.1 ? MATH_PALETTE.amber : "rgba(255,255,255,0.18)"}
-                  strokeWidth={focus > 0.1 ? 3 : 2}
-                />
-                {/* 正面数字：翻面时淡出 */}
+              <text
+                x={cx} y={cy} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.text}
+                fontSize={focus > 0.1 ? 104 : 96} textAnchor="middle" dominantBaseline="central"
+                fontFamily="DejaVu Serif, serif" opacity={1 - fp}
+              >{v}</text>
+              {fp > 0 && (
                 <text
-                  x={0} y={10} fill={MATH_PALETTE.text} fontSize={82} textAnchor="middle" dominantBaseline="central"
-                  fontFamily="DejaVu Serif, serif" opacity={1 - fp}
-                >{v}</text>
-                {/* 翻面后的分解式 */}
-                {fp > 0 && (
-                  <text
-                    x={0} y={6} fill={MATH_PALETTE.cyan} fontSize={DECOMP[i].length >= 10 ? 20 : DECOMP[i].length > 7 ? 26 : 44}
-                    textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif" opacity={fp}
-                  >{DECOMP[i]}</text>
-                )}
-              </g>
-              {/* 右下角 ×2 小印章（仅 2 起手时突出，之后淡化为通用提示） */}
-              {i === 0 && (
-                <g opacity={prog(t, 0.8, 1.4) * (1 - alignP)} transform={`translate(${cx + CARD_W / 2 - 16} ${cy + CARD_H / 2 - 12})`}>
-                  <rect x={-38} y={-20} width={76} height={40} rx={10} fill={MATH_PALETTE.amber} />
-                  <text x={0} y={2} fill="#0b0d12" fontSize={24} textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×2</text>
-                </g>
+                  x={cx} y={cy} fill={MATH_PALETTE.cyan}
+                  fontSize={DECOMP[i].length > 7 ? 34 : 50} textAnchor="middle" dominantBaseline="central"
+                  fontFamily="DejaVu Serif, serif" opacity={fp}
+                >{DECOMP[i]}</text>
               )}
               {/* 下方垂下的小尺子 + 计数数字 */}
               {rulerP(i) > 0 && (
                 <g opacity={rulerP(i)}>
                   <line
-                    x1={cx} y1={cy + CARD_H / 2 + 10}
-                    x2={cx} y2={cy + CARD_H / 2 + 10 + 110 * rulerP(i)}
+                    x1={cx} y1={cy + 66}
+                    x2={cx} y2={cy + 66 + 100 * rulerP(i)}
                     stroke={focus > 0.1 ? MATH_PALETTE.amber : "rgba(255,255,255,0.25)"} strokeWidth={2}
                   />
                   <text
-                    x={cx} y={cy + CARD_H / 2 + 168} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.green}
+                    x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.amber : MATH_PALETTE.green}
                     fontSize={focus > 0.1 ? 62 : 50} textAnchor="middle" dominantBaseline="central"
                     fontFamily="DejaVu Serif, serif"
                   >{COUNTS[i]}</text>
@@ -147,7 +169,6 @@ export const Chapter02Scene: React.FC = () => {
         <line x1={180} y1={540} x2={1740} y2={540} stroke="rgba(255,255,255,0.3)" strokeWidth={2}
           strokeDasharray={1560} strokeDashoffset={1560 * (1 - ruleP)} opacity={ruleP} />
 
-        {/* 两行定格说明 */}
         <g opacity={twoRowsP}>
           <text x={960} y={790} fill={MATH_PALETTE.muted} fontSize={32} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
             上面是<tspan fill={MATH_PALETTE.text}>真正的数字</tspan>，下面是<tspan fill={MATH_PALETTE.green}>小小的计数数</tspan>
