@@ -69,9 +69,10 @@ export const Chapter02Scene: React.FC = () => {
 
         {/* 弧线箭头：从左侧数字向右上方弯到右侧数字，箭头随绘制前端推进 */}
         {Array.from({ length: 5 }).map((_, k) => {
-          // 翻面显示分解式时只淡出左侧入箭头（k→k+1 的左侧箭头对应 flipP(k+1)），保留右侧继续 ×2 的箭头
-          const p = arcP(k + 1) * (1 - flipP(k + 1));
-          if (p <= 0) return null;
+          // 生长时从尾部画向箭头；翻面时从尾部向箭头回缩（k→k+1 的左侧箭头对应 flipP(k+1)）
+          const grow = arcP(k + 1);
+          const retract = flipP(k + 1);
+          if (grow <= 0 || retract >= 1) return null;
           // 起落点都在数字顶部，横跨两个数字中心附近，弧线更舒展
           const x1 = xOf(k) + 12;
           const x2 = xOf(k + 1) - 12;
@@ -93,7 +94,11 @@ export const Chapter02Scene: React.FC = () => {
             cum.push(cum[j - 1] + Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y));
           }
           const totalLen = cum[SAMPLES];
-          const target = p * totalLen;
+          // 可见段 = [tail, end]，回缩时 tail 从 0 长到 totalLen，箭头留在 end
+          const tail = retract * totalLen;
+          const end = grow * totalLen;
+          if (end - tail <= 1) return null;
+          const target = end;
           let seg = 1;
           while (seg < SAMPLES && cum[seg] < target) seg++;
           const frac = (target - cum[seg - 1]) / (cum[seg] - cum[seg - 1] || 1);
@@ -112,7 +117,7 @@ export const Chapter02Scene: React.FC = () => {
               <path
                 d={`M ${P0.x} ${P0.y} Q ${P1.x} ${P1.y} ${P2.x} ${P2.y}`}
                 fill="none" stroke={MATH_PALETTE.blue400} strokeWidth={3} strokeLinecap="round"
-                strokeDasharray={totalLen} strokeDashoffset={totalLen * (1 - p)}
+                strokeDasharray={`${end - tail} ${totalLen}`} strokeDashoffset={-tail}
               />
               <path
                 d={`M ${w1x} ${w1y} L ${tipX} ${tipY} L ${w2x} ${w2y}`}
@@ -121,7 +126,7 @@ export const Chapter02Scene: React.FC = () => {
               <text
                 x={(x1 + x2) / 2} y={Math.min(y1, y2) - 80}
                 fill={MATH_PALETTE.blue400} fontSize={24} textAnchor="middle"
-                fontFamily="DejaVu Serif, serif" opacity={p}
+                fontFamily="DejaVu Serif, serif" opacity={grow * (1 - retract)}
               >×2</text>
             </g>
           );
