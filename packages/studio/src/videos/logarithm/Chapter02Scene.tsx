@@ -38,14 +38,6 @@ export const Chapter02Scene: React.FC = () => {
   // 翻面演示：4→2, 8→3, 16→4, 32→5, 64→6
   const flipAt = [null, 22.09, 25.48, 29.02, 30.25, 31.48] as const;
   const flipP = (i: number) => (flipAt[i] === null ? 0 : prog(t, flipAt[i]!, flipAt[i]! + 0.55));
-  const focusOp = (i: number) => {
-    const at = flipAt[i];
-    if (at === null) return 0;
-    const on = prog(t, at, at + 0.35);
-    const next = i < 5 && flipAt[i + 1] !== null ? prog(t, flipAt[i + 1]!, flipAt[i + 1]! + 0.35) : 0;
-    return on * (1 - 0.65 * next);
-  };
-
   // 「写下是几个 2 相乘」时只写 1；其余计数 2..6 随各自分解讲解依次出现
   const rulerP = (i: number) => (i === 0 ? prog(t, 16.85, 17.45) : flipP(i));
 
@@ -137,12 +129,11 @@ export const Chapter02Scene: React.FC = () => {
           const appear = i === 0 ? prog(t, 4.27, 4.77) : prog(t, 6.0 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
           const cx = xOf(i), cy = yOf(i);
           const fp = flipP(i) * (1 - twoRowsP);
-          const focus = focusOp(i) * (1 - twoRowsP);
           return (
             <g key={v} opacity={appear}>
               <text
-                x={cx} y={cy} fill={focus > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.text}
-                fontSize={focus > 0.1 ? 104 : 96} textAnchor="middle" dominantBaseline="central"
+                x={cx} y={cy} fill={MATH_PALETTE.text}
+                fontSize={96} textAnchor="middle" dominantBaseline="central"
                 fontFamily="DejaVu Serif, serif"
               >{v}</text>
               {fp > 0 && (
@@ -156,8 +147,8 @@ export const Chapter02Scene: React.FC = () => {
               {rulerP(i) > 0 && (
                 <g opacity={rulerP(i)}>
                   <text
-                    x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
-                    fontSize={focus > 0.1 ? 62 : 50} textAnchor="middle" dominantBaseline="central"
+                    x={cx} y={cy + 208} fill={MATH_PALETTE.sky200}
+                    fontSize={50} textAnchor="middle" dominantBaseline="central"
                     fontFamily="DejaVu Serif, serif"
                   >{COUNTS[i]}</text>
                 </g>
