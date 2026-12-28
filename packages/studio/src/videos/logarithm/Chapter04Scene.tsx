@@ -33,23 +33,25 @@ export const Chapter04Scene: React.FC = () => {
   const eq128P = prog(t, 3.53, 3.93);        // 「等于128」先补 =128
   const arrow128P = prog(t, 3.98, 4.6);      // 从等式的 128 射向数轴上的 128
   const resultP = prog(t, 4.6, 4.95);        // 落到后框出 128
-  const count7P = prog(t, 6.2, 6.9);         // 「128下面的计数数是7」写下计数 7
-  const down7P = prog(t, 7.0, 7.8);          // 从 128 向下箭头指向 7
-  const downArrowsP = prog(t, 9.75, 10.75);  // 「现在把8和16下面的计数相加」蓝/绿向下箭头
-  const box3P = prog(t, 10.9, 11.4);         // 框住计数 3
-  const box4P = prog(t, 11.4, 11.9);         // 框住计数 4
-  const eq34P = prog(t, 11.9, 12.45);        // 下方写 3+4
-  const eq7P = prog(t, 13.95, 14.25);        // 「3加4等于7」补 =7
-  const arrow7P = prog(t, 14.3, 14.85);      // 等式的 7 直线射向下排计数 7
-  const box7P = prog(t, 14.85, 15.15);       // 落到后框出下排的 7
-  const verifyP = prog(t, 16.3, 16.9);       // 「答案一样,所以这不是碰巧」红/绿呼应弧线
+  const count7P = prog(t, 5.85, 6.55);       // 「而128下面的计数数是7」写下计数 7
+  const down7P = prog(t, 6.65, 7.45);        // 从 128 向下箭头指向 7
+  const downArrowsP = prog(t, 9.35, 10.35);  // 「现在把8和16下面的计数相加」蓝/绿向下箭头
+  const box3P = prog(t, 10.5, 11.0);         // 框住计数 3
+  const box4P = prog(t, 11.0, 11.5);         // 框住计数 4
+  const eq34P = prog(t, 11.5, 12.05);        // 下方写 3+4
+  const eq7P = prog(t, 13.57, 13.87);        // 「3加4等于7」补 =7（04-005 逗号后停顿 1.30s）
+  const arrow7P = prog(t, 13.92, 14.47);     // 等式的 7 直线射向下排计数 7
+  const box7P = prog(t, 14.47, 14.77);       // 落到后框出下排的 7
+  const verifyP = prog(t, 15.74, 16.34);     // 「答案一样,所以这不是碰巧」红/绿呼应弧线
+  const eqOut = 1 - prog(t, 20.4, 20.8);     // 讲解 2 的分解时淡出上方等式与曲线，腾出空间
+  const decompP = prog(t, 20.75, 21.45);     // 「8是三个2相乘,16是四个2相乘」在数轴上直接写分解式
 
-  // 第二阶段：「它之所以成立,原因在这里:」仍保持数轴画面，到「8是三个2相乘」再切到 2 的分解
-  const tableOut = 1 - prog(t, 20.8, 21.3);
-  const reasonIn = prog(t, 21.04, 21.7);
-  const joinP = prog(t, 24.67, 26.49);
-  const formulaP = prog(t, 28.30, 29.29) * (1 - prog(t, 30.45, 30.75));
-  const plaquesP = prog(t, 30.85, 31.69);
+  // 第二阶段：「它之所以成立」「8是三个2相乘…」都在数轴上讲解，到「那么8乘16…」才切到 7 个 2 的链条
+  const tableOut = 1 - prog(t, 24.05, 24.6);
+  const reasonIn = prog(t, 24.29, 24.9);
+  const joinP = prog(t, 24.29, 25.8);
+  const formulaP = prog(t, 27.92, 28.91) * (1 - prog(t, 30.1, 30.37));
+  const plaquesP = prog(t, 30.5, 31.34);
 
   const xOf = (i: number) => (i < 6 ? lerp(ROW6_X[i], ROW7_X[i], zoomP) : ROW7_X[6]);
 
@@ -75,7 +77,7 @@ export const Chapter04Scene: React.FC = () => {
             textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">n</text>
 
           {/* 上方单独写 8×16=128，数字颜色与方框一一对应 */}
-          <g opacity={mulP} fontFamily="DejaVu Serif, serif" fontSize={60} textAnchor="middle" dominantBaseline="central">
+          <g opacity={mulP * eqOut} fontFamily="DejaVu Serif, serif" fontSize={60} textAnchor="middle" dominantBaseline="central">
             <text x={740} y={180} fill={BLUE}>8</text>
             <text x={840} y={180} fill={MATH_PALETTE.muted}>×</text>
             <text x={940} y={180} fill={GREEN}>16</text>
@@ -90,7 +92,7 @@ export const Chapter04Scene: React.FC = () => {
 
           {/* 红色弧线连接 8 与 16，弧顶画 ×（呼应舞台 1）；「答案一样」时才出现 */}
           {verifyP > 0 && (
-            <g opacity={verifyP}>
+            <g opacity={verifyP * eqOut}>
               <path d={`M ${xOf(2) + 48} 345 Q ${(xOf(2) + xOf(3)) / 2} 245 ${xOf(3) - 48} 345`}
                 fill="none" stroke={RED} strokeWidth={3} strokeLinecap="round" />
               <text x={(xOf(2) + xOf(3)) / 2} y={275} fill={RED} fontSize={44}
@@ -165,9 +167,18 @@ export const Chapter04Scene: React.FC = () => {
             );
           })}
 
+          {/* 「8是三个2相乘,16是四个2相乘」：直接在数轴上 8、16 上方写出分解式 */}
+          {decompP > 0 && (
+            <g opacity={decompP} fontFamily="DejaVu Serif, serif" fontSize={34}
+              textAnchor="middle" dominantBaseline="central">
+              <text x={xOf(2)} y={270} fill={BLUE}>2×2×2</text>
+              <text x={xOf(3)} y={270} fill={GREEN}>2×2×2×2</text>
+            </g>
+          )}
+
           {/* 绿色弧线连接 3 与 4，弧底画 +（呼应舞台 1） */}
           {verifyP > 0 && (
-            <g opacity={verifyP}>
+            <g opacity={verifyP * eqOut}>
               <path d={`M ${xOf(2) + 30} 690 Q ${(xOf(2) + xOf(3)) / 2} 790 ${xOf(3) - 30} 690`}
                 fill="none" stroke={GREEN_OP} strokeWidth={3} strokeLinecap="round" />
               <text x={(xOf(2) + xOf(3)) / 2} y={760} fill={GREEN_OP} fontSize={44}
@@ -207,30 +218,13 @@ export const Chapter04Scene: React.FC = () => {
             dominantBaseline="central" fontFamily="DejaVu Serif, serif"
             opacity={joinP}>×</text>
 
-          {[0, 1, 2].map((i) => (
-            <g key={`l2-${i}`} opacity={prog(t, 21.04 + i * 0.6, 21.44 + i * 0.6) * (1 - joinP)}>
-              <text x={240 + i * 150} y={440} fill={MATH_PALETTE.blue400} fontSize={72}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
-              {i < 2 && <text x={315 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>}
-            </g>
-          ))}
-          {[0, 1, 2, 3].map((i) => (
-            <g key={`r2-${i}`} opacity={prog(t, 22.19 + i * 0.45, 22.59 + i * 0.45) * (1 - joinP)}>
-              <text x={1110 + i * 150} y={440} fill={MATH_PALETTE.sky200} fontSize={72}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
-              {i < 3 && <text x={1185 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">×</text>}
-            </g>
-          ))}
-
-          {/* 首尾接成一排：7 个 2 逐个点亮 */}
+          {/* 首尾接成一排：7 个 2 逐个点亮（8 的 3 个 2 与 16 的 4 个 2 已在数轴上展示） */}
           {joinP > 0 && (
             <g opacity={joinP}>
               {Array.from({ length: 7 }).map((_, i) => {
                 const cx = 240 + i * 180;
                 return (
-                  <g key={`chain-${i}`} opacity={prog(t, 24.89 + i * 0.35, 25.29 + i * 0.35)}>
+                  <g key={`chain-${i}`} opacity={prog(t, 24.45 + i * 0.35, 24.85 + i * 0.35)}>
                     <text x={cx} y={450} fill={i < 3 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
                       fontSize={76} textAnchor="middle" dominantBaseline="central"
                       fontFamily="DejaVu Serif, serif">2</text>
