@@ -7,6 +7,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const prog = (t: number, a: number, b: number) => interpolate(t, [a, b], [0, 1], clamp);
 
 /** 03 章：承接 02 章的两行，用蓝/绿/黄方框对应 4↔2、8↔3、32↔5，并在上下方单独写等式。 */
+
 const POWERS = [2, 4, 8, 16, 32, 64];
 const COUNTS = [1, 2, 3, 4, 5, 6];
 const ROW_X = [300, 564, 828, 1092, 1356, 1620];
@@ -15,7 +16,7 @@ const COUNT_Y = 628;
 
 const BLUE = MATH_PALETTE.blue400;
 const GREEN = MATH_PALETTE.green;
-const YELLOW = MATH_PALETTE.amber;
+const YELLOW = "#f9e2af"; // Catppuccin Yellow
 
 const Frame: React.FC<{ x: number; y: number; color: string; w?: number; h?: number; op: number }> = ({
   x, y, color, w = 136, h = 132, op,
@@ -32,15 +33,14 @@ export const Chapter03Scene: React.FC = () => {
   const pickP = prog(t, 0.5, 1.3);           // 框出 4、8
   const mulP = prog(t, 3.96, 4.7);           // 上方写 4×8
   const resultP = prog(t, 6.79, 7.5);        // 框出 32，上方补 =32
-  const focusCountP = prog(t, 9.53, 10.4);   // 看向 4、8 下方的计数
-  const box2P = prog(t, 12.53, 13.2);        // 「4下面写的是2」框 2
-  const box3P = prog(t, 15.08, 15.8);        // 「8下面写的是3」框 3
-  const plusP = prog(t, 17.92, 18.7);        // 下方写 2+3
-  const sumP = prog(t, 19.3, 20.4);          // 框出 5，下方补 =5
-  const verifyP = prog(t, 26.03, 26.8);      // 双路径弧线 + ✓
+  const focusCountP = prog(t, 9.05, 9.9);    // 看向 4、8 下方的计数
+  const box2P = prog(t, 12.05, 12.7);        // 「4下面写的是2」框 2
+  const box3P = prog(t, 14.60, 15.3);        // 「8下面写的是3」框 3
+  const plusP = prog(t, 17.44, 18.2);        // 下方写 2+3
+  const sumP = prog(t, 19.0, 20.1);          // 框出 5，下方补 =5
+  const verifyP = prog(t, 25.55, 26.3);      // 弹出 ✓
 
   const xOf = (i: number) => ROW_X[i];
-  const x32 = xOf(4);
 
   return (
     <AbsoluteFill>
@@ -99,16 +99,11 @@ export const Chapter03Scene: React.FC = () => {
           <text x={1090} y={820} fill={YELLOW} opacity={sumP}>5</text>
         </g>
 
-        {/* 末段：上排 4×8→32 与下排 2+3→5 两条弧线对应，中间弹出 ✓ */}
+        {/* 末段：弹出 ✓ 表示上下对应成立 */}
         {verifyP > 0 && (
-          <g opacity={verifyP}>
-            <path d={`M ${xOf(1)} 310 Q ${(xOf(1) + x32) / 2} 240 ${x32} 310`}
-              fill="none" stroke={MATH_PALETTE.blue400} strokeWidth={3} strokeLinecap="round" />
-            <path d={`M ${xOf(1)} 710 Q ${(xOf(1) + x32) / 2} 770 ${x32} 710`}
-              fill="none" stroke={MATH_PALETTE.blue400} strokeWidth={3} strokeLinecap="round" />
-            <text x={960} y={480} fill={MATH_PALETTE.emerald} fontSize={78}
-              textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">✓</text>
-          </g>
+          <text x={960} y={480} fill={MATH_PALETTE.emerald} fontSize={78}
+            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
+            opacity={verifyP}>✓</text>
         )}
       </svg>
     </AbsoluteFill>
