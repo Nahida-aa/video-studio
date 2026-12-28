@@ -23,7 +23,7 @@ const GREEN_OP = "#8fd66f"; // 呼应舞台 1 的 +
 type Pt = { x: number; y: number };
 
 /** 二次贝塞尔箭头：按弧长生长，箭头始终贴合笔画前端 */
-const CurvedArrow: React.FC<{ p0: Pt; p1: Pt; p2: Pt; color: string; p: number; opacity?: number }> = ({
+export const CurvedArrow: React.FC<{ p0: Pt; p1: Pt; p2: Pt; color: string; p: number; opacity?: number }> = ({
   p0, p1, p2, color, p, opacity = 1,
 }) => {
   if (p <= 0 || opacity <= 0) return null;
@@ -62,7 +62,7 @@ const CurvedArrow: React.FC<{ p0: Pt; p1: Pt; p2: Pt; color: string; p: number; 
   );
 };
 
-const Frame: React.FC<{ x: number; y: number; color: string; w?: number; h?: number; op: number }> = ({
+export const Frame: React.FC<{ x: number; y: number; color: string; w?: number; h?: number; op: number }> = ({
   x, y, color, w = 136, h = 132, op,
 }) =>
   op > 0 ? (

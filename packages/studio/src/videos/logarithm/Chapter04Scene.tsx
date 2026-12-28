@@ -1,137 +1,194 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { MATH_PALETTE, MathGrid } from "../../components/math/MathGrid";
+import { CurvedArrow, Frame } from "./Chapter03Scene";
 
 const F = 30;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const prog = (t: number, a: number, b: number) => interpolate(t, [a, b], [0, 1], clamp);
-const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
-/** 04 章：同一连续舞台先完成 8×16=128 的第二组试验，再展开「3 个 2 × 4 个 2 = 7 个 2」。 */
-const POWERS = [2, 4, 8, 16, 32, 64, 32];
-const COUNTS = [1, 2, 3, 4, 5, 6, 5];
-const ROW7 = [170, 430, 690, 950, 1210, 1470, 1730];
-const ROW8 = [110, 330, 550, 770, 990, 1210, 1430, 1650];
+/** 04 章：先用与 03 章同款的两行舞台验证 8×16=128 ↔ 3+4=7，再展开 2 的链条解释。 */
+const POWERS = [2, 4, 8, 16, 32, 64, 128];
+const COUNTS = [1, 2, 3, 4, 5, 6, 7];
+const ROW_X = [240, 470, 700, 930, 1160, 1390, 1620];
 const ROW_Y = 420;
 const COUNT_Y = 628;
 
+const BLUE = MATH_PALETTE.blue400;
+const GREEN = MATH_PALETTE.green;
+const YELLOW = "#f9e2af"; // Catppuccin Yellow
+const RED = "#f0523a";    // 呼应舞台 1 的 ×
+const GREEN_OP = "#8fd66f"; // 呼应舞台 1 的 +
+
 export const Chapter04Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
-  const s = t + 3.15; // 原首句「但这可能只是碰巧,再试一组.」已移至第 3 章，时间轴整体对齐
 
-  // 第二组试验（0–17.31s）
-  const pickP = prog(s, 0.6, 1.4);
-  const liftP = prog(s, 3.15, 4.4);
-  const mulOp = prog(s, 4.2, 4.8);
-  const resultP = prog(s, 5.46, 6.3);
-  const countDropP = prog(s, 8.78, 9.8);
-  const focusCountP = prog(s, 12.73, 13.5);
-  const countLiftP = prog(s, 13.5, 14.8);
-  const plusP = prog(s, 15.4, 16.0);
-  const mergeP = prog(s, 16.1, 17.2);
-  const confirmP = prog(s, 18.23, 19.2);
+  // 与 audio.json 逐句对齐（04 章起始帧 3304）
+  const pickP = prog(t, 0.25, 0.8);          // 「这次拿8和16相乘」先框 8（蓝）、16（绿）
+  const mulP = prog(t, 1.35, 1.85);          // 「相乘」时上方写 8×16
+  const eq128P = prog(t, 3.53, 3.93);        // 「等于128」先补 =128
+  const arrow128P = prog(t, 3.98, 4.6);      // 从等式的 128 射向数轴上的 128
+  const resultP = prog(t, 4.6, 4.95);        // 落到后框出 128
+  const count7P = prog(t, 6.2, 6.9);         // 「128下面的计数数是7」写下计数 7
+  const down7P = prog(t, 7.0, 7.8);          // 从 128 向下箭头指向 7
+  const downArrowsP = prog(t, 9.75, 10.75);  // 「现在把8和16下面的计数相加」蓝/绿向下箭头
+  const box3P = prog(t, 10.9, 11.4);         // 框住计数 3
+  const box4P = prog(t, 11.4, 11.9);         // 框住计数 4
+  const eq34P = prog(t, 11.9, 12.45);        // 下方写 3+4
+  const eq7P = prog(t, 13.6, 13.95);         // 「3加4等于7」补 =7
+  const arrow7P = prog(t, 14.0, 14.6);       // 等式的 7 直线射向下排计数 7
+  const box7P = prog(t, 14.6, 14.95);        // 落到后框出下排的 7
+  const verifyP = prog(t, 15.9, 16.6);       // 「答案一样,所以这不是碰巧」红/绿呼应弧线
 
-  // 第二组：展开 2 的链条（20.9–37.65s）
-  const tableOut = 1 - prog(s, 20.6, 21.5);
-  const reasonIn = prog(s, 20.9, 21.8);
-  const chainsP = prog(s, 23.75, 26.94);
-  const joinP = prog(s, 27.38, 29.2);
-  const formulaP = prog(s, 31.01, 32.0);
-  const plaquesP = prog(s, 33.46, 34.4);
+  // 第二阶段：解释为什么成立（17.75–34.50s）
+  const tableOut = 1 - prog(t, 17.45, 18.2);
+  const reasonIn = prog(t, 17.75, 18.5);
+  const joinP = prog(t, 24.23, 26.05);
+  const formulaP = prog(t, 27.86, 28.85);
+  const plaquesP = prog(t, 30.31, 31.25);
 
-  const xOf = (i: number) => lerp(ROW7[i], ROW8[i], resultP);
-  const newX = ROW8[7];
+  const xOf = (i: number) => ROW_X[i];
 
-  const pairLift = liftP * (1 - resultP);
-  const x8 = lerp(xOf(2), 820, pairLift);
-  const x16 = lerp(xOf(3), 1100, pairLift);
-  const yPair = ROW_Y - 60 * pairLift;
-
-  const countFloat = countLiftP * (1 - drop7P(s));
-  const cx3 = lerp(xOf(2), 820, countFloat);
-  const cx4 = lerp(xOf(3), 1100, countFloat);
-  const cy34 = lerp(COUNT_Y, 760, countFloat);
-  const x7 = lerp(960, newX, prog(s, 18.23, 19.0));
-  const y7 = lerp(760, COUNT_Y, prog(s, 18.23, 19.0));
+  // 下排「=7」直线射向计数 7 的方框左侧
+  const A0 = { x: 1125, y: 815 }, A1 = { x: xOf(6) - 48, y: COUNT_Y };
+  const tip = { x: A0.x + (A1.x - A0.x) * arrow7P, y: A0.y + (A1.y - A0.y) * arrow7P };
+  const adx = A1.x - A0.x, ady = A1.y - A0.y, adl = Math.hypot(adx, ady) || 1;
+  const aux = adx / adl, auy = ady / adl, ah = 15, aspread = 0.5;
+  const abx = tip.x - aux * ah, aby = tip.y - auy * ah;
 
   return (
     <AbsoluteFill>
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        {/* ===== 阶段一：第二组试验，沿用 03 章的两行 ===== */}
+        {/* ===== 阶段一：与 03 章同款的两行舞台 ===== */}
         <g opacity={tableOut}>
-          <line x1={100} y1={540} x2={1820} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2} />
+          <line x1={180} y1={540} x2={1740} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2} />
+          <text x={110} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={64}
+            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">
+            2<tspan baselineShift="super" fontSize={40}>n</tspan>
+          </text>
+          <text x={110} y={COUNT_Y} fill={MATH_PALETTE.sky200} fontSize={54}
+            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">n</text>
+
+          {/* 上方单独写 8×16=128，数字颜色与方框一一对应 */}
+          <g opacity={mulP} fontFamily="DejaVu Serif, serif" fontSize={60} textAnchor="middle" dominantBaseline="central">
+            <text x={740} y={180} fill={BLUE}>8</text>
+            <text x={840} y={180} fill={MATH_PALETTE.muted}>×</text>
+            <text x={940} y={180} fill={GREEN}>16</text>
+            <text x={1060} y={180} fill={MATH_PALETTE.muted} opacity={eq128P}>=</text>
+            <text x={1190} y={180} fill={YELLOW} opacity={eq128P}>128</text>
+          </g>
+
+          {/* 等式的 128 射向数轴上的 128；保留到蓝/绿向下箭头开始时再淡出 */}
+          <CurvedArrow p0={{ x: 1190, y: 215 }} p1={{ x: 1420, y: 260 }}
+            p2={{ x: xOf(6), y: ROW_Y - 74 }} color={YELLOW} p={arrow128P}
+            opacity={arrow128P * (1 - downArrowsP)} />
+
+          {/* 红色弧线连接 8 与 16，弧顶画 ×（呼应舞台 1）；「答案一样」时才出现 */}
+          {verifyP > 0 && (
+            <g opacity={verifyP}>
+              <path d={`M ${xOf(2) + 48} 345 Q ${(xOf(2) + xOf(3)) / 2} 245 ${xOf(3) - 48} 345`}
+                fill="none" stroke={RED} strokeWidth={3} strokeLinecap="round" />
+              <text x={(xOf(2) + xOf(3)) / 2} y={275} fill={RED} fontSize={44}
+                textAnchor="middle" dominantBaseline="central"
+                fontFamily="DejaVu Serif, serif">×</text>
+            </g>
+          )}
+
+          {/* 上排 2,4,8,16,32,64,128：只框选，数字保持普通字色、不移动 */}
           {POWERS.map((v, i) => {
-            const is8 = i === 2, is16 = i === 3;
-            const cx = is8 ? x8 : is16 ? x16 : xOf(i);
-            const cy = is8 || is16 ? yPair : ROW_Y;
-            const hi = pickP * (1 - resultP);
+            const box = i === 2 ? { c: BLUE, op: pickP }
+              : i === 3 ? { c: GREEN, op: pickP }
+              : i === 6 ? { c: YELLOW, op: resultP }
+              : null;
             return (
-              <g key={`p-${i}`}>
-                {hi > 0 && (is8 || is16) && (
-                  <circle cx={cx} cy={cy} r={72} fill="rgba(60,130,246,0.12)"
-                    stroke={MATH_PALETTE.blue400} strokeWidth={3} opacity={hi} />
-                )}
-                <text x={cx} y={cy} fill={is8 || is16 ? (hi > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.text) : MATH_PALETTE.text}
-                  fontSize={96} textAnchor="middle" dominantBaseline="central"
+              <g key={`top-${i}`} opacity={i === 6 ? resultP : 1}>
+                {box && <Frame x={xOf(i)} y={ROW_Y} color={box.c} w={i === 6 ? 196 : 136} op={box.op} />}
+                <text x={xOf(i)} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={i === 6 ? 82 : 96}
+                  textAnchor="middle" dominantBaseline="central"
                   fontFamily="DejaVu Serif, serif">{v}</text>
               </g>
             );
           })}
-          <text x={960} y={yPair} fill={MATH_PALETTE.blue400} fontSize={76}
-            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-            opacity={mulOp * (1 - resultP)}>×</text>
-          {resultP > 0 && (
-            <text x={newX} y={lerp(ROW_Y - 140, ROW_Y, resultP)} fill={MATH_PALETTE.blue400}
-              fontSize={96} textAnchor="middle" dominantBaseline="central"
-              fontFamily="DejaVu Serif, serif" opacity={resultP}>128</text>
+
+          {/* 128 → 7 的向下箭头 */}
+          {down7P > 0 && (
+            <g opacity={down7P}>
+              {(() => {
+                const x = xOf(6), y0 = ROW_Y + 74, y1 = COUNT_Y - 54;
+                const yTip = y0 + (y1 - y0) * down7P;
+                return (
+                  <>
+                    <line x1={x} y1={y0} x2={x} y2={yTip} stroke={YELLOW} strokeWidth={3} strokeLinecap="round" />
+                    <path d={`M ${x - 9} ${yTip - 16} L ${x} ${yTip} L ${x + 9} ${yTip - 16}`}
+                      fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                  </>
+                );
+              })()}
+            </g>
           )}
 
+          {/* 「现在把8和16下面的计数相加」：蓝/绿向下箭头，从 8、16 指向计数 3、4 */}
+          {downArrowsP > 0 && (
+            <g opacity={downArrowsP}>
+              {[{ x: xOf(2), c: BLUE }, { x: xOf(3), c: GREEN }].map(({ x, c }) => {
+                const y0 = ROW_Y + 74, y1 = COUNT_Y - 54;
+                const yTip = y0 + (y1 - y0) * downArrowsP;
+                return (
+                  <g key={`down-${x}`}>
+                    <line x1={x} y1={y0} x2={x} y2={yTip} stroke={c} strokeWidth={3} strokeLinecap="round" />
+                    <path d={`M ${x - 9} ${yTip - 16} L ${x} ${yTip} L ${x + 9} ${yTip - 16}`}
+                      fill="none" stroke={c} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
+          {/* 下排计数 1..7：与上排同色对应，不移动、不变色 */}
           {COUNTS.map((v, i) => {
-            const is3 = i === 2, is4 = i === 3;
-            const faded = (is3 || is4) ? 1 - 0.75 * countLiftP : 1;
-            const boxed = (is3 || is4) ? focusCountP * (1 - countLiftP) : 0;
+            const box = i === 2 ? { c: BLUE, op: box3P }
+              : i === 3 ? { c: GREEN, op: box4P }
+              : i === 6 ? { c: YELLOW, op: box7P }
+              : null;
             return (
-              <g key={`c-${i}`} opacity={faded}>
-                {boxed > 0 && (
-                  <rect x={xOf(i) - 34} y={COUNT_Y - 42} width={68} height={84} rx={8}
-                    fill="rgba(60,130,246,0.12)" stroke={MATH_PALETTE.blue400} strokeWidth={3} opacity={boxed} />
-                )}
+              <g key={`cnt-${i}`} opacity={i === 6 ? count7P : 1}>
+                {box && <Frame x={xOf(i)} y={COUNT_Y} color={box.c} w={80} h={84} op={box.op} />}
                 <text x={xOf(i)} y={COUNT_Y} fill={MATH_PALETTE.sky200} fontSize={50}
-                  textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">{v}</text>
+                  textAnchor="middle" dominantBaseline="central"
+                  fontFamily="DejaVu Serif, serif">{v}</text>
               </g>
             );
           })}
-          {/* 128 下面的计数 7 + 竖直虚线 */}
-          {countDropP > 0 && (
-            <g opacity={countDropP}>
-              <line x1={newX} y1={ROW_Y + 66} x2={newX} y2={ROW_Y + 166}
-                stroke={MATH_PALETTE.sky200} strokeWidth={2} strokeDasharray="6 8" />
-              <text x={newX} y={lerp(COUNT_Y - 120, COUNT_Y, countDropP)} fill={MATH_PALETTE.blue400}
-                fontSize={50} textAnchor="middle" dominantBaseline="central"
-                fontFamily="DejaVu Serif, serif">7</text>
+
+          {/* 绿色弧线连接 3 与 4，弧底画 +（呼应舞台 1） */}
+          {verifyP > 0 && (
+            <g opacity={verifyP}>
+              <path d={`M ${xOf(2) + 30} 690 Q ${(xOf(2) + xOf(3)) / 2} 790 ${xOf(3) - 30} 690`}
+                fill="none" stroke={GREEN_OP} strokeWidth={3} strokeLinecap="round" />
+              <text x={(xOf(2) + xOf(3)) / 2} y={760} fill={GREEN_OP} fontSize={44}
+                textAnchor="middle" dominantBaseline="central"
+                fontFamily="DejaVu Serif, serif">+</text>
             </g>
           )}
-          {/* 3、4 浮起相加合并成 7 */}
-          {countLiftP > 0 && (
-            <g>
-              <text x={cx3} y={cy34} fill={MATH_PALETTE.blue400} fontSize={62}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={1 - mergeP}>3</text>
-              <text x={cx4} y={cy34} fill={MATH_PALETTE.blue400} fontSize={62}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={1 - mergeP}>4</text>
-              <text x={960} y={cy34} fill={MATH_PALETTE.blue400} fontSize={62}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={plusP * (1 - mergeP)}>+</text>
-              <text x={x7} y={y7} fill={MATH_PALETTE.blue400} fontSize={lerp(62, 50, confirmP)}
-                textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={mergeP}>7</text>
+
+          {/* 下方等式：「现在把…相加」写 3+4，「3加4等于7」补 =7 */}
+          <g fontFamily="DejaVu Serif, serif" fontSize={52} textAnchor="middle" dominantBaseline="central" opacity={eq34P}>
+            <text x={740} y={820} fill={BLUE}>3</text>
+            <text x={840} y={820} fill={MATH_PALETTE.muted}>+</text>
+            <text x={940} y={820} fill={GREEN}>4</text>
+            <text x={1040} y={820} fill={MATH_PALETTE.muted} opacity={eq7P}>=</text>
+            <text x={1125} y={820} fill={YELLOW} opacity={eq7P}>7</text>
+          </g>
+
+          {/* 等式的 7 用直线射向下排计数 7，落到后再加框；保留到末句呼应弧线出现时淡出 */}
+          {arrow7P > 0 && (
+            <g opacity={arrow7P * (1 - verifyP)}>
+              <line x1={A0.x} y1={A0.y} x2={tip.x} y2={tip.y}
+                stroke={YELLOW} strokeWidth={3} strokeLinecap="round" />
+              <path d={`M ${abx + auy * ah * aspread} ${aby - aux * ah * aspread} L ${tip.x} ${tip.y} L ${abx - auy * ah * aspread} ${aby + aux * ah * aspread}`}
+                fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
             </g>
-          )}
-          {confirmP > 0 && (
-            <text x={960} y={320} fill={MATH_PALETTE.emerald} fontSize={56} textAnchor="middle"
-              fontFamily="Noto Sans CJK SC, sans-serif" opacity={confirmP}>✓ 一样，这不是碰巧</text>
           )}
         </g>
 
@@ -147,7 +204,7 @@ export const Chapter04Scene: React.FC = () => {
             opacity={joinP}>×</text>
 
           {[0, 1, 2].map((i) => (
-            <g key={`l2-${i}`} opacity={prog(s, 23.75 + i * 0.6, 24.15 + i * 0.6) * (1 - joinP)}>
+            <g key={`l2-${i}`} opacity={prog(t, 20.60 + i * 0.6, 21.0 + i * 0.6) * (1 - joinP)}>
               <text x={240 + i * 150} y={440} fill={MATH_PALETTE.blue400} fontSize={72}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
               {i < 2 && <text x={315 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
@@ -155,7 +212,7 @@ export const Chapter04Scene: React.FC = () => {
             </g>
           ))}
           {[0, 1, 2, 3].map((i) => (
-            <g key={`r2-${i}`} opacity={prog(s, 24.9 + i * 0.45, 25.3 + i * 0.45) * (1 - joinP)}>
+            <g key={`r2-${i}`} opacity={prog(t, 21.75 + i * 0.45, 22.15 + i * 0.45) * (1 - joinP)}>
               <text x={1110 + i * 150} y={440} fill={MATH_PALETTE.sky200} fontSize={72}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
               {i < 3 && <text x={1185 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
@@ -169,7 +226,7 @@ export const Chapter04Scene: React.FC = () => {
               {Array.from({ length: 7 }).map((_, i) => {
                 const cx = 240 + i * 180;
                 return (
-                  <g key={`chain-${i}`} opacity={prog(s, 27.6 + i * 0.35, 28.0 + i * 0.35)}>
+                  <g key={`chain-${i}`} opacity={prog(t, 24.45 + i * 0.35, 24.85 + i * 0.35)}>
                     <text x={cx} y={450} fill={i < 3 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
                       fontSize={76} textAnchor="middle" dominantBaseline="central"
                       fontFamily="DejaVu Serif, serif">2</text>
@@ -180,7 +237,7 @@ export const Chapter04Scene: React.FC = () => {
               })}
               <text x={1710} y={450} fill={MATH_PALETTE.amber} fontSize={64}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={prog(s, 29.2, 30.0)}>= 128</text>
+                opacity={prog(t, 26.05, 26.85)}>= 128</text>
             </g>
           )}
 
@@ -212,7 +269,3 @@ export const Chapter04Scene: React.FC = () => {
     </AbsoluteFill>
   );
 };
-
-function drop7P(t: number): number {
-  return prog(t, 18.23, 19.0);
-}
