@@ -17,27 +17,27 @@ const COUNT_Y = 628;
 
 export const Chapter04Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
+  const s = t + 3.15; // 原首句「但这可能只是碰巧,再试一组.」已移至第 3 章，时间轴整体对齐
 
-  // 第一组试验（0–20.46s）
-  const doubtP = prog(t, 0.3, 1.0);
-  const pickP = prog(t, 0.6, 1.4);
-  const liftP = prog(t, 3.15, 4.4);
-  const mulOp = prog(t, 4.2, 4.8);
-  const resultP = prog(t, 5.46, 6.3);
-  const countDropP = prog(t, 8.78, 9.8);
-  const focusCountP = prog(t, 12.73, 13.5);
-  const countLiftP = prog(t, 13.5, 14.8);
-  const plusP = prog(t, 15.4, 16.0);
-  const mergeP = prog(t, 16.1, 17.2);
-  const confirmP = prog(t, 18.23, 19.2);
+  // 第二组试验（0–17.31s）
+  const pickP = prog(s, 0.6, 1.4);
+  const liftP = prog(s, 3.15, 4.4);
+  const mulOp = prog(s, 4.2, 4.8);
+  const resultP = prog(s, 5.46, 6.3);
+  const countDropP = prog(s, 8.78, 9.8);
+  const focusCountP = prog(s, 12.73, 13.5);
+  const countLiftP = prog(s, 13.5, 14.8);
+  const plusP = prog(s, 15.4, 16.0);
+  const mergeP = prog(s, 16.1, 17.2);
+  const confirmP = prog(s, 18.23, 19.2);
 
   // 第二组：展开 2 的链条（20.9–37.65s）
-  const tableOut = 1 - prog(t, 20.6, 21.5);
-  const reasonIn = prog(t, 20.9, 21.8);
-  const chainsP = prog(t, 23.75, 26.94);
-  const joinP = prog(t, 27.38, 29.2);
-  const formulaP = prog(t, 31.01, 32.0);
-  const plaquesP = prog(t, 33.46, 34.4);
+  const tableOut = 1 - prog(s, 20.6, 21.5);
+  const reasonIn = prog(s, 20.9, 21.8);
+  const chainsP = prog(s, 23.75, 26.94);
+  const joinP = prog(s, 27.38, 29.2);
+  const formulaP = prog(s, 31.01, 32.0);
+  const plaquesP = prog(s, 33.46, 34.4);
 
   const xOf = (i: number) => lerp(ROW7[i], ROW8[i], resultP);
   const newX = ROW8[7];
@@ -47,12 +47,12 @@ export const Chapter04Scene: React.FC = () => {
   const x16 = lerp(xOf(3), 1100, pairLift);
   const yPair = ROW_Y - 60 * pairLift;
 
-  const countFloat = countLiftP * (1 - drop7P(t));
+  const countFloat = countLiftP * (1 - drop7P(s));
   const cx3 = lerp(xOf(2), 820, countFloat);
   const cx4 = lerp(xOf(3), 1100, countFloat);
   const cy34 = lerp(COUNT_Y, 760, countFloat);
-  const x7 = lerp(960, newX, prog(t, 18.23, 19.0));
-  const y7 = lerp(760, COUNT_Y, prog(t, 18.23, 19.0));
+  const x7 = lerp(960, newX, prog(s, 18.23, 19.0));
+  const y7 = lerp(760, COUNT_Y, prog(s, 18.23, 19.0));
 
   return (
     <AbsoluteFill>
@@ -61,14 +61,6 @@ export const Chapter04Scene: React.FC = () => {
         {/* ===== 阶段一：第二组试验，沿用 03 章的两行 ===== */}
         <g opacity={tableOut}>
           <line x1={100} y1={540} x2={1820} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2} />
-          {/* 03 章的 ✓ 抖动变淡、旁边冒出 ? */}
-          <text x={960 - 8 * Math.sin(t * 18) * doubtP} y={530} fill={MATH_PALETTE.emerald}
-            fontSize={78} textAnchor="middle" dominantBaseline="central"
-            fontFamily="DejaVu Serif, serif" opacity={(1 - 0.75 * doubtP) * (1 - resultP)}>✓</text>
-          <text x={1030} y={530} fill={MATH_PALETTE.amber} fontSize={68}
-            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-            opacity={doubtP * (1 - confirmP)}>?</text>
-
           {POWERS.map((v, i) => {
             const is8 = i === 2, is16 = i === 3;
             const cx = is8 ? x8 : is16 ? x16 : xOf(i);
@@ -155,7 +147,7 @@ export const Chapter04Scene: React.FC = () => {
             opacity={joinP}>×</text>
 
           {[0, 1, 2].map((i) => (
-            <g key={`l2-${i}`} opacity={prog(t, 23.75 + i * 0.6, 24.15 + i * 0.6) * (1 - joinP)}>
+            <g key={`l2-${i}`} opacity={prog(s, 23.75 + i * 0.6, 24.15 + i * 0.6) * (1 - joinP)}>
               <text x={240 + i * 150} y={440} fill={MATH_PALETTE.blue400} fontSize={72}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
               {i < 2 && <text x={315 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
@@ -163,7 +155,7 @@ export const Chapter04Scene: React.FC = () => {
             </g>
           ))}
           {[0, 1, 2, 3].map((i) => (
-            <g key={`r2-${i}`} opacity={prog(t, 24.9 + i * 0.45, 25.3 + i * 0.45) * (1 - joinP)}>
+            <g key={`r2-${i}`} opacity={prog(s, 24.9 + i * 0.45, 25.3 + i * 0.45) * (1 - joinP)}>
               <text x={1110 + i * 150} y={440} fill={MATH_PALETTE.sky200} fontSize={72}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
               {i < 3 && <text x={1185 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
@@ -177,7 +169,7 @@ export const Chapter04Scene: React.FC = () => {
               {Array.from({ length: 7 }).map((_, i) => {
                 const cx = 240 + i * 180;
                 return (
-                  <g key={`chain-${i}`} opacity={prog(t, 27.6 + i * 0.35, 28.0 + i * 0.35)}>
+                  <g key={`chain-${i}`} opacity={prog(s, 27.6 + i * 0.35, 28.0 + i * 0.35)}>
                     <text x={cx} y={450} fill={i < 3 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
                       fontSize={76} textAnchor="middle" dominantBaseline="central"
                       fontFamily="DejaVu Serif, serif">2</text>
@@ -188,7 +180,7 @@ export const Chapter04Scene: React.FC = () => {
               })}
               <text x={1710} y={450} fill={MATH_PALETTE.amber} fontSize={64}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={prog(t, 29.2, 30.0)}>= 128</text>
+                opacity={prog(s, 29.2, 30.0)}>= 128</text>
             </g>
           )}
 

@@ -370,11 +370,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/001",
-      "section": "04-再来一次",
+      "id": "03-第一组试验/010",
+      "section": "03-第一组试验",
       "text": "但这可能只是碰巧,再试一组.",
       "hash": "2272f1c3e24fc52e93efdeba5054863a79cfeace4817985c2df7422666eb0b45",
-      "file": "04-001.wav",
+      "file": "03-010.wav",
       "durationSec": 2.7,
       "rawDurationSec": 2.88,
       "pauseAfterSec": 0.44,
@@ -383,11 +383,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/002",
+      "id": "04-再来一次/001",
       "section": "04-再来一次",
       "text": "这次拿8和16相乘,",
       "hash": "97e54be68d8a715b9a1bf97814b0788b2eba6fb3a01fd55fd836c6bcba06a59f",
-      "file": "04-002.wav",
+      "file": "04-001.wav",
       "durationSec": 2.07,
       "rawDurationSec": 2.24,
       "pauseAfterSec": 0.24,
@@ -396,11 +396,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/003",
+      "id": "04-再来一次/002",
       "section": "04-再来一次",
       "text": "8乘16等于128.",
       "hash": "bd34ab1f92e7bbbd12f83df91997e56098ecd8a06d6f291f409e09c45c4a9272",
-      "file": "04-003.wav",
+      "file": "04-002.wav",
       "durationSec": 2.88,
       "rawDurationSec": 2.88,
       "pauseAfterSec": 0.44,
@@ -409,11 +409,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/004",
+      "id": "04-再来一次/003",
       "section": "04-再来一次",
       "text": "而128下面的计数数是7.",
       "hash": "495d7e55371e7a0bb514437b8f9f0df8782d38c7137ba7eaeaaf879da787b845",
-      "file": "04-004.wav",
+      "file": "04-003.wav",
       "durationSec": 3.51,
       "rawDurationSec": 3.68,
       "pauseAfterSec": 0.44,
@@ -422,11 +422,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/005",
+      "id": "04-再来一次/004",
       "section": "04-再来一次",
       "text": "现在把8和16下面的计数相加,",
       "hash": "a0d7216622bd0a3bd321a475d33ea19674f0809d1e9977ac0089f898dc5a619f",
-      "file": "04-005.wav",
+      "file": "04-004.wav",
       "durationSec": 3.02,
       "rawDurationSec": 3.2,
       "pauseAfterSec": 0.24,
@@ -435,11 +435,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/006",
+      "id": "04-再来一次/005",
       "section": "04-再来一次",
       "text": "3加4等于7.",
       "hash": "ea2a3a321ff9b66c988550b561f0ffbcc94c96807a6012a0d3d7a710ddf8486b",
-      "file": "04-006.wav",
+      "file": "04-005.wav",
       "durationSec": 1.8,
       "rawDurationSec": 1.92,
       "pauseAfterSec": 0.44,
@@ -448,11 +448,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/007",
+      "id": "04-再来一次/006",
       "section": "04-再来一次",
       "text": "答案一样,所以这不是碰巧.",
       "hash": "944b23d459dbb6bdd98c1adb70722e45c5dc404d2be365131d6e1cd9cd9301d5",
-      "file": "04-007.wav",
+      "file": "04-006.wav",
       "durationSec": 2.23,
       "rawDurationSec": 2.4,
       "pauseAfterSec": 0.44,
@@ -461,11 +461,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/008",
+      "id": "04-再来一次/007",
       "section": "04-再来一次",
       "text": "它之所以成立,原因在这里:",
       "hash": "48443a92843065b02992691c4ae9ada13e93a02772a30ce3f274dd0d94a6b90d",
-      "file": "04-008.wav",
+      "file": "04-007.wav",
       "durationSec": 2.61,
       "rawDurationSec": 2.88,
       "pauseAfterSec": 0.24,
@@ -474,10 +474,23 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/009",
+      "id": "04-再来一次/008",
       "section": "04-再来一次",
       "text": "8是三个2相乘,16是四个2相乘.",
       "hash": "fdd98261f6f91d1e4e0354ef4b09243fbbec32755c21a9730521a0305bfb30d1",
+      "file": "04-008.wav",
+      "durationSec": 3.19,
+      "rawDurationSec": 3.36,
+      "pauseAfterSec": 0.44,
+      "cfg": 3,
+      "seed": 42,
+      "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
+    },
+    {
+      "id": "04-再来一次/009",
+      "section": "04-再来一次",
+      "text": "那么8乘16,就是7个2相乘.",
+      "hash": "7b38eefa2c704693bfc0d56402797b351e2179879d714296d9bcc456b93d589e",
       "file": "04-009.wav",
       "durationSec": 3.19,
       "rawDurationSec": 3.36,
@@ -489,22 +502,9 @@
     {
       "id": "04-再来一次/010",
       "section": "04-再来一次",
-      "text": "那么8乘16,就是7个2相乘.",
-      "hash": "7b38eefa2c704693bfc0d56402797b351e2179879d714296d9bcc456b93d589e",
-      "file": "04-010.wav",
-      "durationSec": 3.19,
-      "rawDurationSec": 3.36,
-      "pauseAfterSec": 0.44,
-      "cfg": 3,
-      "seed": 42,
-      "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
-    },
-    {
-      "id": "04-再来一次/011",
-      "section": "04-再来一次",
       "text": "计数只是相加而已.",
       "hash": "465af0f93a6e3f00a2ca08ca4f323897f2e0b70553de1e2e281b494a19aeb20d",
-      "file": "04-011.wav",
+      "file": "04-010.wav",
       "durationSec": 2.01,
       "rawDurationSec": 2.24,
       "pauseAfterSec": 0.44,
@@ -513,11 +513,11 @@
       "refSha": "47d0a0ab2dad1b3aa3d837ac74ca0e325dbd98c5b2f894d8f770d5b3cd948f09"
     },
     {
-      "id": "04-再来一次/012",
+      "id": "04-再来一次/011",
       "section": "04-再来一次",
       "text": "所以,上面的乘法,总会变成下面的加法.",
       "hash": "350e2abdcdf3810818366e5b9a3b5fa3ed0affb7989d1cbed622227aabfba5aa",
-      "file": "04-012.wav",
+      "file": "04-011.wav",
       "durationSec": 4.19,
       "rawDurationSec": 4.32,
       "pauseAfterSec": 0.44,

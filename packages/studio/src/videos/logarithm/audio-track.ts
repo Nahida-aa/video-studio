@@ -33,18 +33,18 @@ export const PART1_AUDIO_CLIPS: AudioClip[] = [
   { startFrame: 2830, durationInFrames: 102, src: staticFile("audio/logarithm/part1/03-007.wav") },
   { startFrame: 2945, durationInFrames: 115, src: staticFile("audio/logarithm/part1/03-008.wav") },
   { startFrame: 3074, durationInFrames: 122, src: staticFile("audio/logarithm/part1/03-009.wav") },
-  { startFrame: 3209, durationInFrames: 81, src: staticFile("audio/logarithm/part1/04-001.wav") },
-  { startFrame: 3304, durationInFrames: 62, src: staticFile("audio/logarithm/part1/04-002.wav") },
-  { startFrame: 3373, durationInFrames: 86, src: staticFile("audio/logarithm/part1/04-003.wav") },
-  { startFrame: 3472, durationInFrames: 106, src: staticFile("audio/logarithm/part1/04-004.wav") },
-  { startFrame: 3591, durationInFrames: 91, src: staticFile("audio/logarithm/part1/04-005.wav") },
-  { startFrame: 3689, durationInFrames: 54, src: staticFile("audio/logarithm/part1/04-006.wav") },
-  { startFrame: 3756, durationInFrames: 67, src: staticFile("audio/logarithm/part1/04-007.wav") },
-  { startFrame: 3836, durationInFrames: 78, src: staticFile("audio/logarithm/part1/04-008.wav") },
-  { startFrame: 3922, durationInFrames: 95, src: staticFile("audio/logarithm/part1/04-009.wav") },
-  { startFrame: 4030, durationInFrames: 96, src: staticFile("audio/logarithm/part1/04-010.wav") },
-  { startFrame: 4139, durationInFrames: 61, src: staticFile("audio/logarithm/part1/04-011.wav") },
-  { startFrame: 4213, durationInFrames: 126, src: staticFile("audio/logarithm/part1/04-012.wav") },
+  { startFrame: 3209, durationInFrames: 81, src: staticFile("audio/logarithm/part1/03-010.wav") },
+  { startFrame: 3304, durationInFrames: 62, src: staticFile("audio/logarithm/part1/04-001.wav") },
+  { startFrame: 3373, durationInFrames: 86, src: staticFile("audio/logarithm/part1/04-002.wav") },
+  { startFrame: 3472, durationInFrames: 106, src: staticFile("audio/logarithm/part1/04-003.wav") },
+  { startFrame: 3591, durationInFrames: 91, src: staticFile("audio/logarithm/part1/04-004.wav") },
+  { startFrame: 3689, durationInFrames: 54, src: staticFile("audio/logarithm/part1/04-005.wav") },
+  { startFrame: 3756, durationInFrames: 67, src: staticFile("audio/logarithm/part1/04-006.wav") },
+  { startFrame: 3836, durationInFrames: 78, src: staticFile("audio/logarithm/part1/04-007.wav") },
+  { startFrame: 3922, durationInFrames: 95, src: staticFile("audio/logarithm/part1/04-008.wav") },
+  { startFrame: 4030, durationInFrames: 96, src: staticFile("audio/logarithm/part1/04-009.wav") },
+  { startFrame: 4139, durationInFrames: 61, src: staticFile("audio/logarithm/part1/04-010.wav") },
+  { startFrame: 4213, durationInFrames: 126, src: staticFile("audio/logarithm/part1/04-011.wav") },
   { startFrame: 4352, durationInFrames: 73, src: staticFile("audio/logarithm/part1/05-001.wav") },
   { startFrame: 4438, durationInFrames: 72, src: staticFile("audio/logarithm/part1/05-002.wav") },
   { startFrame: 4518, durationInFrames: 129, src: staticFile("audio/logarithm/part1/05-003.wav") },
@@ -139,7 +139,7 @@ export const PART1_AUDIO_CLIPS: AudioClip[] = [
 export const CHAPTER01_START_FRAME = 0;
 export const CHAPTER02_START_FRAME = 1095;
 export const CHAPTER03_START_FRAME = 2307;
-export const CHAPTER04_START_FRAME = 3209;
+export const CHAPTER04_START_FRAME = 3304;
 export const CHAPTER05_START_FRAME = 4352;
 export const CHAPTER06_START_FRAME = 5435;
 export const CHAPTER07_START_FRAME = 6314;
@@ -153,8 +153,8 @@ export const CHAPTER14_START_FRAME = 14427;
 
 export const CHAPTER01_DURATION_FRAMES = 1096;
 export const CHAPTER02_DURATION_FRAMES = 1213;
-export const CHAPTER03_DURATION_FRAMES = 903;
-export const CHAPTER04_DURATION_FRAMES = 1144;
+export const CHAPTER03_DURATION_FRAMES = 998;
+export const CHAPTER04_DURATION_FRAMES = 1049;
 export const CHAPTER05_DURATION_FRAMES = 1084;
 export const CHAPTER06_DURATION_FRAMES = 880;
 export const CHAPTER07_DURATION_FRAMES = 1803;
