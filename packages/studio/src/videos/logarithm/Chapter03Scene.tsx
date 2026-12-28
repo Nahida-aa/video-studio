@@ -207,7 +207,7 @@ export const Chapter03Scene: React.FC = () => {
 
         {/* 等式的 5 用直线射向下排计数 5（绕开数字），落到后再给下排的 5 加框；保留到末句呼应弧线出现时淡出 */}
         {arrow5P > 0 && (() => {
-          const p0 = { x: 1090, y: 790 }, p1 = { x: xOf(4), y: COUNT_Y - 52 };
+          const p0 = { x: 1125, y: 815 }, p1 = { x: xOf(4) - 48, y: COUNT_Y };
           const tip = { x: p0.x + (p1.x - p0.x) * arrow5P, y: p0.y + (p1.y - p0.y) * arrow5P };
           const dx = p1.x - p0.x, dy = p1.y - p0.y, dl = Math.hypot(dx, dy) || 1;
           const ux = dx / dl, uy = dy / dl, h = 15, spread = 0.5;
