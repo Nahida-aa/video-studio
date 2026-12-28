@@ -252,7 +252,6 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
 const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
   const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
   const prog = (a: number, b: number) => interpolate(t, [a, b], [0, 1], clamp);
-  const qOut = 1 - prog(8.6, 9.15);
   const cIn = prog(9.15, 9.7), cOut = 1 - prog(15.1, 15.66);
   const compOp = cIn * cOut;
 
@@ -305,7 +304,7 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
       {/* 阶段 A：弧线上方原地淡入一个问号 */}
       <text x={960} y={170} fill={MATH_PALETTE.amber} fontSize={110}
         textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-        opacity={prog(0.6, 1.4) * qOut}>?</text>
+        opacity={prog(0.6, 1.4) * (1 - prog(18.7, 19.14))}>?</text>
 
       {/* 阶段 B：进度条画在对应符号下面，配简短竖式行数对比 */}
       <g opacity={compOp}>
