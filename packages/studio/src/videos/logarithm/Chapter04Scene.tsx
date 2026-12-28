@@ -10,9 +10,11 @@ const prog = (t: number, a: number, b: number) => interpolate(t, [a, b], [0, 1],
 /** 04 章：先用与 03 章同款的两行舞台验证 8×16=128 ↔ 3+4=7，再展开 2 的链条解释。 */
 const POWERS = [2, 4, 8, 16, 32, 64, 128];
 const COUNTS = [1, 2, 3, 4, 5, 6, 7];
-const ROW_X = [240, 470, 700, 930, 1160, 1390, 1620];
+const ROW6_X = [300, 564, 828, 1092, 1356, 1620]; // 与 03 章完全一致
+const ROW7_X = [240, 470, 700, 930, 1160, 1390, 1620]; // 缩放后给 128 空出第 7 列
 const ROW_Y = 420;
 const COUNT_Y = 628;
+const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
 
 const BLUE = MATH_PALETTE.blue400;
 const GREEN = MATH_PALETTE.green;
@@ -26,6 +28,8 @@ export const Chapter04Scene: React.FC = () => {
   // 与 audio.json 逐句对齐（04 章起始帧 3304）
   const pickP = prog(t, 0.25, 0.8);          // 「这次拿8和16相乘」先框 8（蓝）、16（绿）
   const mulP = prog(t, 1.35, 1.85);          // 「相乘」时上方写 8×16
+  const zoomP = prog(t, 2.4, 3.25);          // 「8乘16」缩放两行数轴，给 128 空出第 7 列
+  const row128P = prog(t, 3.25, 3.55);       // 空位让好后显示 128
   const eq128P = prog(t, 3.53, 3.93);        // 「等于128」先补 =128
   const arrow128P = prog(t, 3.98, 4.6);      // 从等式的 128 射向数轴上的 128
   const resultP = prog(t, 4.6, 4.95);        // 落到后框出 128
@@ -47,7 +51,7 @@ export const Chapter04Scene: React.FC = () => {
   const formulaP = prog(t, 27.86, 28.85);
   const plaquesP = prog(t, 30.31, 31.25);
 
-  const xOf = (i: number) => ROW_X[i];
+  const xOf = (i: number) => (i < 6 ? lerp(ROW6_X[i], ROW7_X[i], zoomP) : ROW7_X[6]);
 
   // 下排「=7」直线射向计数 7 的方框左侧
   const A0 = { x: 1125, y: 815 }, A1 = { x: xOf(6) - 48, y: COUNT_Y };
@@ -102,7 +106,7 @@ export const Chapter04Scene: React.FC = () => {
               : i === 6 ? { c: YELLOW, op: resultP }
               : null;
             return (
-              <g key={`top-${i}`} opacity={i === 6 ? resultP : 1}>
+              <g key={`top-${i}`} opacity={i === 6 ? row128P : 1}>
                 {box && <Frame x={xOf(i)} y={ROW_Y} color={box.c} w={i === 6 ? 196 : 136} op={box.op} />}
                 <text x={xOf(i)} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={i === 6 ? 82 : 96}
                   textAnchor="middle" dominantBaseline="central"
