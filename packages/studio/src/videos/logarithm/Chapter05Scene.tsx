@@ -92,14 +92,17 @@ export const Chapter05Scene: React.FC = () => {
           <g opacity={redCurvesOp}>
             <path d={`M ${xOf(2) + 40} 345 Q ${(xOf(2) + xOf(4)) / 2} 255 ${xOf(4) - 40} 345`}
               fill="none" stroke={RED} strokeWidth={3} strokeLinecap="round" />
-            <text x={(xOf(2) + xOf(4)) / 2} y={280} fill={RED} fontSize={44}
+            <text x={(xOf(2) + xOf(4)) / 2} y={270} fill={RED} fontSize={44}
               textAnchor="middle" dominantBaseline="central"
               fontFamily="DejaVu Serif, serif">×</text>
-            {crossP > 0 && eqOut > 0 && (
-              <line x1={(xOf(2) + xOf(4)) / 2 - 30} y1={250}
-                x2={(xOf(2) + xOf(4)) / 2 + 30 * crossP} y2={310 * crossP + 250 * (1 - crossP)}
-                stroke={MATH_PALETTE.coral} strokeWidth={4} strokeLinecap="round" />
-            )}
+            {crossP > 0 && eqOut > 0 && (() => {
+              const mx = (xOf(2) + xOf(4)) / 2;
+              return (
+                <line x1={mx - 40} y1={278}
+                  x2={mx - 40 + 80 * crossP} y2={278 - 16 * crossP}
+                  stroke={MATH_PALETTE.coral} strokeWidth={4} strokeLinecap="round" />
+              );
+            })()}
           </g>
         )}
 
