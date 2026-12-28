@@ -20,6 +20,48 @@ const YELLOW = "#f9e2af"; // Catppuccin Yellow
 const RED = "#f0523a";    // 呼应舞台 1 的 ×
 const GREEN_OP = "#8fd66f"; // 呼应舞台 1 的 +
 
+type Pt = { x: number; y: number };
+
+/** 二次贝塞尔箭头：按弧长生长，箭头始终贴合笔画前端 */
+const CurvedArrow: React.FC<{ p0: Pt; p1: Pt; p2: Pt; color: string; p: number; opacity?: number }> = ({
+  p0, p1, p2, color, p, opacity = 1,
+}) => {
+  if (p <= 0 || opacity <= 0) return null;
+  const N = 40;
+  const bez = (s: number) => ({
+    x: (1 - s) ** 2 * p0.x + 2 * (1 - s) * s * p1.x + s ** 2 * p2.x,
+    y: (1 - s) ** 2 * p0.y + 2 * (1 - s) * s * p1.y + s ** 2 * p2.y,
+  });
+  const pts = Array.from({ length: N + 1 }, (_, i) => bez(i / N));
+  const cum = [0];
+  for (let i = 1; i <= N; i++) {
+    cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  }
+  const len = cum[N];
+  const target = p * len;
+  let seg = 1;
+  while (seg < N && cum[seg] < target) seg++;
+  const fr = (target - cum[seg - 1]) / (cum[seg] - cum[seg - 1] || 1);
+  const tx = pts[seg - 1].x + (pts[seg].x - pts[seg - 1].x) * fr;
+  const ty = pts[seg - 1].y + (pts[seg].y - pts[seg - 1].y) * fr;
+  const dx = pts[seg].x - pts[seg - 1].x, dy = pts[seg].y - pts[seg - 1].y;
+  const dl = Math.hypot(dx, dy) || 1;
+  const ux = dx / dl, uy = dy / dl;
+  const h = 16, spread = 0.5;
+  const bx = tx - ux * h, by = ty - uy * h;
+  const w1x = bx + uy * h * spread, w1y = by - ux * h * spread;
+  const w2x = bx - uy * h * spread, w2y = by + ux * h * spread;
+  return (
+    <g opacity={opacity}>
+      <path d={`M ${p0.x} ${p0.y} Q ${p1.x} ${p1.y} ${p2.x} ${p2.y}`}
+        fill="none" stroke={color} strokeWidth={3} strokeLinecap="round"
+        strokeDasharray={len} strokeDashoffset={len * (1 - p)} />
+      <path d={`M ${w1x} ${w1y} L ${tx} ${ty} L ${w2x} ${w2y}`}
+        fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  );
+};
+
 const Frame: React.FC<{ x: number; y: number; color: string; w?: number; h?: number; op: number }> = ({
   x, y, color, w = 136, h = 132, op,
 }) =>
@@ -31,47 +73,22 @@ const Frame: React.FC<{ x: number; y: number; color: string; w?: number; h?: num
 export const Chapter03Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
-  // 与 audio.json 逐句对齐
-  const rowBoxP = prog(t, 0.5, 1.3) * (1 - prog(t, 3.96, 4.4)); // 先框住上排（2ⁿ 除外）
+  // 与 audio.json 逐句对齐（03 章起始帧 2307）
+  const rowBoxP = prog(t, 0.5, 1.3) * (1 - prog(t, 3.96, 4.4)); // 「从上面一行挑两个数字」整框上排
   const pickP = prog(t, 3.96, 4.5);          // 「挑4和8」时只框 4、8
   const mulP = prog(t, 5.15, 5.75);          // 「把它们相乘」时上方才写 4×8
   const arrow32P = prog(t, 7.45, 8.15);      // 「等于32」时从等式 32 射向数轴上的 32
   const resultP = prog(t, 8.15, 8.55);       // 箭头落到后框出 32、等式补 =32
-  const focusCountP = prog(t, 9.05, 9.9);    // 看向 4、8 下方的计数
+  const downArrowP = prog(t, 9.35, 10.45);   // 「现在看看4和8下面的计数」只画蓝/绿向下箭头
   const box2P = prog(t, 12.05, 12.7);        // 「4下面写的是2」框 2
   const box3P = prog(t, 14.60, 15.3);        // 「8下面写的是3」框 3
-  const plusP = prog(t, 17.44, 18.2);        // 下方写 2+3
-  const sumP = prog(t, 19.0, 20.1);          // 框出 5，下方补 =5
-  const verifyP = prog(t, 25.55, 26.3);      // 弹出 ✓
+  const plusP = prog(t, 17.43, 18.05);       // 「把这两个计数加起来」显示 2+3
+  const eq5P = prog(t, 19.47, 20.1);         // 「2加3等于5」补 =5
+  const arrow5P = prog(t, 22.35, 23.25);     // 「正好就是32下面那个计数」从等式的 5 射向数轴上的 5
+  const box5P = prog(t, 23.25, 23.65);       // 箭头落到后再框数轴上的 5
+  const verifyP = prog(t, 25.55, 26.3);      // 末句红/绿呼应弧线
 
   const xOf = (i: number) => ROW_X[i];
-
-  // 从等式里的 32 射向数轴上的 32（弧长采样，箭头贴合前端）
-  const A0 = { x: 1100, y: 215 }, A1 = { x: 1250, y: 260 }, A2 = { x: xOf(4), y: ROW_Y - 74 };
-  const abez = (s: number) => ({
-    x: (1 - s) ** 2 * A0.x + 2 * (1 - s) * s * A1.x + s ** 2 * A2.x,
-    y: (1 - s) ** 2 * A0.y + 2 * (1 - s) * s * A1.y + s ** 2 * A2.y,
-  });
-  const N = 40;
-  const apts = Array.from({ length: N + 1 }, (_, i) => abez(i / N));
-  const acum = [0];
-  for (let i = 1; i <= N; i++) {
-    acum.push(acum[i - 1] + Math.hypot(apts[i].x - apts[i - 1].x, apts[i].y - apts[i - 1].y));
-  }
-  const aLen = acum[N];
-  const aTarget = arrow32P * aLen;
-  let aseg = 1;
-  while (aseg < N && acum[aseg] < aTarget) aseg++;
-  const afr = (aTarget - acum[aseg - 1]) / (acum[aseg] - acum[aseg - 1] || 1);
-  const atx = apts[aseg - 1].x + (apts[aseg].x - apts[aseg - 1].x) * afr;
-  const aty = apts[aseg - 1].y + (apts[aseg].y - apts[aseg - 1].y) * afr;
-  const adx = apts[aseg].x - apts[aseg - 1].x, ady = apts[aseg].y - apts[aseg - 1].y;
-  const adl = Math.hypot(adx, ady) || 1;
-  const aux = adx / adl, auy = ady / adl;
-  const ah = 16, aspread = 0.5;
-  const abx = atx - aux * ah, aby = aty - auy * ah;
-  const aw1x = abx + auy * ah * aspread, aw1y = aby - aux * ah * aspread;
-  const aw2x = abx - auy * ah * aspread, aw2y = aby + aux * ah * aspread;
 
   return (
     <AbsoluteFill>
@@ -96,15 +113,9 @@ export const Chapter03Scene: React.FC = () => {
         </g>
 
         {/* 等式的 32 射向数轴上的 32，落到后再给 32 加框 */}
-        {arrow32P > 0 && resultP < 1 && (
-          <g opacity={arrow32P * (1 - resultP)}>
-            <path d={`M ${A0.x} ${A0.y} Q ${A1.x} ${A1.y} ${A2.x} ${A2.y}`}
-              fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round"
-              strokeDasharray={aLen} strokeDashoffset={aLen * (1 - arrow32P)} />
-            <path d={`M ${aw1x} ${aw1y} L ${atx} ${aty} L ${aw2x} ${aw2y}`}
-              fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-          </g>
-        )}
+        <CurvedArrow p0={{ x: 1100, y: 215 }} p1={{ x: 1250, y: 260 }}
+          p2={{ x: xOf(4), y: ROW_Y - 74 }} color={YELLOW} p={arrow32P}
+          opacity={arrow32P * (1 - resultP)} />
 
         {/* 红色弧线连接 4 与 8，弧顶画 ×（呼应舞台 1）；末句「对应」时才出现 */}
         {verifyP > 0 && (
@@ -140,11 +151,28 @@ export const Chapter03Scene: React.FC = () => {
           );
         })}
 
+        {/* 「现在看看4和8下面的计数」：蓝/绿向下箭头，从 4、8 指向下方计数 2、3 */}
+        {downArrowP > 0 && (
+          <g opacity={downArrowP}>
+            {[{ x: xOf(1), c: BLUE }, { x: xOf(2), c: GREEN }].map(({ x, c }) => {
+              const y0 = ROW_Y + 74, y1 = COUNT_Y - 54;
+              const yTip = y0 + (y1 - y0) * downArrowP;
+              return (
+                <g key={`down-${x}`}>
+                  <line x1={x} y1={y0} x2={x} y2={yTip} stroke={c} strokeWidth={3} strokeLinecap="round" />
+                  <path d={`M ${x - 9} ${yTip - 16} L ${x} ${yTip} L ${x + 9} ${yTip - 16}`}
+                    fill="none" stroke={c} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
         {/* 下排计数 1..6：与上排同色对应，不移动、不变色 */}
         {COUNTS.map((v, i) => {
-          const box = i === 1 ? { c: BLUE, op: Math.max(focusCountP * 0.35, box2P) }
-            : i === 2 ? { c: GREEN, op: Math.max(focusCountP * 0.35, box3P) }
-            : i === 4 ? { c: YELLOW, op: sumP }
+          const box = i === 1 ? { c: BLUE, op: box2P }
+            : i === 2 ? { c: GREEN, op: box3P }
+            : i === 4 ? { c: YELLOW, op: box5P }
             : null;
           return (
             <g key={`cnt-${i}`}>
@@ -156,7 +184,7 @@ export const Chapter03Scene: React.FC = () => {
           );
         })}
 
-        {/* 绿色弧线连接 2 与 3，弧顶画 +（呼应舞台 1）；末句「对应」时才出现 */}
+        {/* 绿色弧线连接 2 与 3，弧底画 +（呼应舞台 1）；末句时才出现 */}
         {verifyP > 0 && (
           <g opacity={verifyP}>
             <path d={`M ${xOf(1) + 30} 690 Q ${(xOf(1) + xOf(2)) / 2} 790 ${xOf(2) - 30} 690`}
@@ -167,21 +195,19 @@ export const Chapter03Scene: React.FC = () => {
           </g>
         )}
 
-        {/* 下方单独写 2+3=5，数字颜色与方框一一对应 */}
-        <g fontFamily="DejaVu Serif, serif" fontSize={52} textAnchor="middle" dominantBaseline="central">
-          <text x={780} y={820} fill={BLUE} opacity={box2P}>2</text>
-          <text x={850} y={820} fill={MATH_PALETTE.muted} opacity={plusP}>+</text>
-          <text x={920} y={820} fill={GREEN} opacity={box3P}>3</text>
-          <text x={1000} y={820} fill={MATH_PALETTE.muted} opacity={sumP}>=</text>
-          <text x={1090} y={820} fill={YELLOW} opacity={sumP}>5</text>
+        {/* 下方等式：「把这两个计数加起来」写 2+3，「2加3等于5」补 =5 */}
+        <g fontFamily="DejaVu Serif, serif" fontSize={52} textAnchor="middle" dominantBaseline="central" opacity={plusP}>
+          <text x={780} y={820} fill={BLUE}>2</text>
+          <text x={850} y={820} fill={MATH_PALETTE.muted}>+</text>
+          <text x={920} y={820} fill={GREEN}>3</text>
+          <text x={1000} y={820} fill={MATH_PALETTE.muted} opacity={eq5P}>=</text>
+          <text x={1090} y={820} fill={YELLOW} opacity={eq5P}>5</text>
         </g>
 
-        {/* 末段：弹出 ✓ 表示上下对应成立 */}
-        {verifyP > 0 && (
-          <text x={960} y={480} fill={MATH_PALETTE.emerald} fontSize={78}
-            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-            opacity={verifyP}>✓</text>
-        )}
+        {/* 等式的 5 射向下排计数 5，落到后再给下排的 5 加框 */}
+        <CurvedArrow p0={{ x: 1090, y: 785 }} p1={{ x: 1230, y: 770 }}
+          p2={{ x: xOf(4), y: COUNT_Y - 56 }} color={YELLOW} p={arrow5P}
+          opacity={arrow5P * (1 - box5P)} />
       </svg>
     </AbsoluteFill>
   );
