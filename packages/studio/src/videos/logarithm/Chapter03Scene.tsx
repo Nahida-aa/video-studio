@@ -16,7 +16,7 @@ const COUNT_Y = 628;
 
 const BLUE = MATH_PALETTE.blue400;
 const GREEN = MATH_PALETTE.green;
-const YELLOW = "#f9e2af"; // Catppuccin Yellow
+const YELLOW = MATH_PALETTE.amber;
 const RED = "#f0523a";    // 呼应舞台 1 的 ×
 const GREEN_OP = "#8fd66f"; // 呼应舞台 1 的 +
 

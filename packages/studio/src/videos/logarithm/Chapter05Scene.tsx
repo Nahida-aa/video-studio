@@ -155,7 +155,7 @@ export const Chapter05Scene: React.FC = () => {
           {bandP > 0 && (
             <g opacity={bandP}>
               <rect x={240} y={520} width={1440} height={36} rx={18}
-                fill="rgba(245,158,11,0.18)" stroke={MATH_PALETTE.amber} strokeWidth={2} />
+                fill="rgba(249,226,175,0.18)" stroke={MATH_PALETTE.amber} strokeWidth={2} />
               {Array.from({ length: 24 }).map((_, i) => (
                 <line key={i} x1={260 + i * 60} y1={520} x2={260 + i * 60} y2={556}
                   stroke={MATH_PALETTE.amber} strokeWidth={2} />

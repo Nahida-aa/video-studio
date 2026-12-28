@@ -8,7 +8,7 @@ export const MATH_PALETTE = {
   axis: "#cbd5e1",
   text: "#f8fafc",
   muted: "#94a3b8",
-  amber: "#f59e0b",
+  amber: "#f9e2af", // Catppuccin Yellow（统一黄色）
   cyan: "#38bdf8",
   green: "#86efac",
   emerald: "oklch(76.5% 0.177 163.223)",

@@ -227,7 +227,7 @@ export const Typewriter: React.FC<TypewriterProps> = ({
               lineHeight: 1.1,
               color: resultColor,
               opacity: resultOpacity,
-              textShadow: "0 0 26px rgba(245,158,11,0.4)",
+              textShadow: "0 0 26px rgba(249,226,175,0.4)",
             }}
           >
             {result}

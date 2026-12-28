@@ -53,7 +53,7 @@ export const Chapter06Scene: React.FC = () => {
             return (
               <g key={`gap-${i}`} opacity={gapP}>
                 <rect x={x1} y={ROW_Y - 58} width={Math.max(0, x2 - x1)} height={116} rx={10}
-                  fill={fillP > 0 && i === 1 ? "rgba(245,158,11,0.12)" : "rgba(148,163,184,0.07)"}
+                  fill={fillP > 0 && i === 1 ? "rgba(249,226,175,0.12)" : "rgba(148,163,184,0.07)"}
                   stroke={fillP > 0 && i === 1 ? MATH_PALETTE.amber : "rgba(148,163,184,0.35)"}
                   strokeWidth={2} strokeDasharray="8 8" />
                 <text x={(x1 + x2) / 2} y={ROW_Y} fill={MATH_PALETTE.muted} fontSize={44}
