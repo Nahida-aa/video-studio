@@ -32,10 +32,11 @@ export const Chapter03Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
   // 与 audio.json 逐句对齐
-  const rowBoxP = prog(t, 0.5, 1.3) * (1 - prog(t, 3.96, 4.5)); // 先框住上排（2 除外）
-  const pickP = prog(t, 3.96, 4.7);          // 「挑4和8」时再框 4、8
-  const mulP = prog(t, 3.96, 4.7);           // 上方写 4×8
-  const resultP = prog(t, 6.79, 7.5);        // 框出 32，上方补 =32
+  const rowBoxP = prog(t, 0.5, 1.3) * (1 - prog(t, 3.96, 4.4)); // 先框住上排（2ⁿ 除外）
+  const pickP = prog(t, 3.96, 4.5);          // 「挑4和8」时只框 4、8
+  const mulP = prog(t, 5.15, 5.75);          // 「把它们相乘」时上方才写 4×8
+  const arrow32P = prog(t, 7.45, 8.15);      // 「等于32」时从等式 32 射向数轴上的 32
+  const resultP = prog(t, 8.15, 8.55);       // 箭头落到后框出 32、等式补 =32
   const focusCountP = prog(t, 9.05, 9.9);    // 看向 4、8 下方的计数
   const box2P = prog(t, 12.05, 12.7);        // 「4下面写的是2」框 2
   const box3P = prog(t, 14.60, 15.3);        // 「8下面写的是3」框 3
@@ -44,6 +45,33 @@ export const Chapter03Scene: React.FC = () => {
   const verifyP = prog(t, 25.55, 26.3);      // 弹出 ✓
 
   const xOf = (i: number) => ROW_X[i];
+
+  // 从等式里的 32 射向数轴上的 32（弧长采样，箭头贴合前端）
+  const A0 = { x: 1100, y: 215 }, A1 = { x: 1250, y: 260 }, A2 = { x: xOf(4), y: ROW_Y - 74 };
+  const abez = (s: number) => ({
+    x: (1 - s) ** 2 * A0.x + 2 * (1 - s) * s * A1.x + s ** 2 * A2.x,
+    y: (1 - s) ** 2 * A0.y + 2 * (1 - s) * s * A1.y + s ** 2 * A2.y,
+  });
+  const N = 40;
+  const apts = Array.from({ length: N + 1 }, (_, i) => abez(i / N));
+  const acum = [0];
+  for (let i = 1; i <= N; i++) {
+    acum.push(acum[i - 1] + Math.hypot(apts[i].x - apts[i - 1].x, apts[i].y - apts[i - 1].y));
+  }
+  const aLen = acum[N];
+  const aTarget = arrow32P * aLen;
+  let aseg = 1;
+  while (aseg < N && acum[aseg] < aTarget) aseg++;
+  const afr = (aTarget - acum[aseg - 1]) / (acum[aseg] - acum[aseg - 1] || 1);
+  const atx = apts[aseg - 1].x + (apts[aseg].x - apts[aseg - 1].x) * afr;
+  const aty = apts[aseg - 1].y + (apts[aseg].y - apts[aseg - 1].y) * afr;
+  const adx = apts[aseg].x - apts[aseg - 1].x, ady = apts[aseg].y - apts[aseg - 1].y;
+  const adl = Math.hypot(adx, ady) || 1;
+  const aux = adx / adl, auy = ady / adl;
+  const ah = 16, aspread = 0.5;
+  const abx = atx - aux * ah, aby = aty - auy * ah;
+  const aw1x = abx + auy * ah * aspread, aw1y = aby - aux * ah * aspread;
+  const aw2x = abx - auy * ah * aspread, aw2y = aby + aux * ah * aspread;
 
   return (
     <AbsoluteFill>
@@ -66,6 +94,17 @@ export const Chapter03Scene: React.FC = () => {
           <text x={1000} y={180} fill={MATH_PALETTE.muted} opacity={resultP}>=</text>
           <text x={1100} y={180} fill={YELLOW} opacity={resultP}>32</text>
         </g>
+
+        {/* 等式的 32 射向数轴上的 32，落到后再给 32 加框 */}
+        {arrow32P > 0 && resultP < 1 && (
+          <g opacity={arrow32P * (1 - resultP)}>
+            <path d={`M ${A0.x} ${A0.y} Q ${A1.x} ${A1.y} ${A2.x} ${A2.y}`}
+              fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round"
+              strokeDasharray={aLen} strokeDashoffset={aLen * (1 - arrow32P)} />
+            <path d={`M ${aw1x} ${aw1y} L ${atx} ${aty} L ${aw2x} ${aw2y}`}
+              fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
 
         {/* 红色弧线连接 4 与 8，弧顶画 ×（呼应舞台 1）；末句「对应」时才出现 */}
         {verifyP > 0 && (
