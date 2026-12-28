@@ -39,17 +39,17 @@ export const Chapter04Scene: React.FC = () => {
   const box3P = prog(t, 10.9, 11.4);         // 框住计数 3
   const box4P = prog(t, 11.4, 11.9);         // 框住计数 4
   const eq34P = prog(t, 11.9, 12.45);        // 下方写 3+4
-  const eq7P = prog(t, 13.6, 13.95);         // 「3加4等于7」补 =7
-  const arrow7P = prog(t, 14.0, 14.6);       // 等式的 7 直线射向下排计数 7
-  const box7P = prog(t, 14.6, 14.95);        // 落到后框出下排的 7
-  const verifyP = prog(t, 15.9, 16.6);       // 「答案一样,所以这不是碰巧」红/绿呼应弧线
+  const eq7P = prog(t, 13.95, 14.25);        // 「3加4等于7」补 =7
+  const arrow7P = prog(t, 14.3, 14.85);      // 等式的 7 直线射向下排计数 7
+  const box7P = prog(t, 14.85, 15.15);       // 落到后框出下排的 7
+  const verifyP = prog(t, 16.3, 16.9);       // 「答案一样,所以这不是碰巧」红/绿呼应弧线
 
-  // 第二阶段：解释为什么成立（17.75–34.50s）
-  const tableOut = 1 - prog(t, 17.45, 18.2);
-  const reasonIn = prog(t, 17.75, 18.5);
-  const joinP = prog(t, 24.23, 26.05);
-  const formulaP = prog(t, 27.86, 28.85);
-  const plaquesP = prog(t, 30.31, 31.25);
+  // 第二阶段：「它之所以成立,原因在这里:」仍保持数轴画面，到「8是三个2相乘」再切到 2 的分解
+  const tableOut = 1 - prog(t, 20.8, 21.3);
+  const reasonIn = prog(t, 21.04, 21.7);
+  const joinP = prog(t, 24.67, 26.49);
+  const formulaP = prog(t, 28.30, 29.29) * (1 - prog(t, 30.45, 30.75));
+  const plaquesP = prog(t, 30.85, 31.69);
 
   const xOf = (i: number) => (i < 6 ? lerp(ROW6_X[i], ROW7_X[i], zoomP) : ROW7_X[6]);
 
@@ -208,7 +208,7 @@ export const Chapter04Scene: React.FC = () => {
             opacity={joinP}>×</text>
 
           {[0, 1, 2].map((i) => (
-            <g key={`l2-${i}`} opacity={prog(t, 20.60 + i * 0.6, 21.0 + i * 0.6) * (1 - joinP)}>
+            <g key={`l2-${i}`} opacity={prog(t, 21.04 + i * 0.6, 21.44 + i * 0.6) * (1 - joinP)}>
               <text x={240 + i * 150} y={440} fill={MATH_PALETTE.blue400} fontSize={72}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
               {i < 2 && <text x={315 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
@@ -216,7 +216,7 @@ export const Chapter04Scene: React.FC = () => {
             </g>
           ))}
           {[0, 1, 2, 3].map((i) => (
-            <g key={`r2-${i}`} opacity={prog(t, 21.75 + i * 0.45, 22.15 + i * 0.45) * (1 - joinP)}>
+            <g key={`r2-${i}`} opacity={prog(t, 22.19 + i * 0.45, 22.59 + i * 0.45) * (1 - joinP)}>
               <text x={1110 + i * 150} y={440} fill={MATH_PALETTE.sky200} fontSize={72}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">2</text>
               {i < 3 && <text x={1185 + i * 150} y={440} fill={MATH_PALETTE.muted} fontSize={50}
@@ -230,7 +230,7 @@ export const Chapter04Scene: React.FC = () => {
               {Array.from({ length: 7 }).map((_, i) => {
                 const cx = 240 + i * 180;
                 return (
-                  <g key={`chain-${i}`} opacity={prog(t, 24.45 + i * 0.35, 24.85 + i * 0.35)}>
+                  <g key={`chain-${i}`} opacity={prog(t, 24.89 + i * 0.35, 25.29 + i * 0.35)}>
                     <text x={cx} y={450} fill={i < 3 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
                       fontSize={76} textAnchor="middle" dominantBaseline="central"
                       fontFamily="DejaVu Serif, serif">2</text>
@@ -241,13 +241,13 @@ export const Chapter04Scene: React.FC = () => {
               })}
               <text x={1710} y={450} fill={MATH_PALETTE.amber} fontSize={64}
                 textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                opacity={prog(t, 26.05, 26.85)}>= 128</text>
+                opacity={prog(t, 26.49, 27.29)}>= 128</text>
             </g>
           )}
 
           {/* 3 + 4 = 7 与 2³ × 2⁴ = 2⁷ 上下并排，颜色对应 */}
           {formulaP > 0 && (
-            <g opacity={formulaP * (1 - plaquesP)}>
+            <g opacity={formulaP}>
               <text x={960} y={660} fill={MATH_PALETTE.text} fontSize={60} textAnchor="middle"
                 fontFamily="DejaVu Serif, serif">
                 <tspan fill={MATH_PALETTE.blue400}>3</tspan> + <tspan fill={MATH_PALETTE.sky200}>4</tspan> = <tspan fill={MATH_PALETTE.amber}>7</tspan>
