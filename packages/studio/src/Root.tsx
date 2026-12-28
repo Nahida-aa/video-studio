@@ -25,6 +25,10 @@ import {
   LogarithmChapter04,
 } from "./videos/logarithm/LogarithmChapter04";
 import {
+  CHAPTER05_DURATION_FRAMES,
+  LogarithmChapter05,
+} from "./videos/logarithm/LogarithmChapter05";
+import {
   TYPING_COMPARE_DURATION,
   TypingCompare,
 } from "./videos/logarithm/TypingCompare";
@@ -76,6 +80,14 @@ export const RemotionRoot: React.FC = () => {
         id="LogarithmChapter04"
         component={LogarithmChapter04}
         durationInFrames={CHAPTER04_DURATION_FRAMES}
+        fps={30}
+        width={1920}
+        height={1080}
+      />
+      <Composition
+        id="LogarithmChapter05"
+        component={LogarithmChapter05}
+        durationInFrames={CHAPTER05_DURATION_FRAMES}
         fps={30}
         width={1920}
         height={1080}
