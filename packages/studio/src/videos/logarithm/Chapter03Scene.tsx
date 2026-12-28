@@ -13,12 +13,12 @@ const ROW_X = [300, 564, 828, 1092, 1356, 1620];
 const ROW_Y = 420;
 const COUNT_Y = 628;
 
-const Box: React.FC<{ x: number; y: number; w?: number; h?: number; op: number }> = ({
-  x, y, w = 136, h = 132, op,
+const Ring: React.FC<{ x: number; y: number; r?: number; op: number }> = ({
+  x, y, r = 68, op,
 }) =>
   op > 0 ? (
-    <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={12}
-      fill="rgba(60,130,246,0.08)" stroke={MATH_PALETTE.blue400} strokeWidth={3} opacity={op} />
+    <circle cx={x} cy={y} r={r} fill="rgba(60,130,246,0.06)"
+      stroke={MATH_PALETTE.blue400} strokeWidth={3} opacity={op} />
   ) : null;
 
 export const Chapter03Scene: React.FC = () => {
@@ -29,9 +29,9 @@ export const Chapter03Scene: React.FC = () => {
   const mulP = prog(t, 3.96, 4.7);           // 4 和 8 之间出现 ×
   const resultP = prog(t, 6.79, 7.5);        // 框出 32
   const focusCountP = prog(t, 9.53, 10.4);   // 框出下排 2、3
-  const plusP = prog(t, 17.29, 18.2);        // 2 和 3 之间出现 +
-  const sumP = prog(t, 18.8, 19.9);          // 框出下排 5
-  const verifyP = prog(t, 25.17, 26.0);      // 双路径弧线 + ✓
+  const plusP = prog(t, 17.92, 18.7);        // 2 和 3 之间出现 +
+  const sumP = prog(t, 19.3, 20.4);          // 框出下排 5
+  const verifyP = prog(t, 25.8, 26.6);       // 双路径弧线 + ✓
 
   const xOf = (i: number) => ROW_X[i];
   const x48 = (xOf(1) + xOf(2)) / 2;
@@ -49,7 +49,7 @@ export const Chapter03Scene: React.FC = () => {
           const boxOp = (i === 1 || i === 2) ? pickP : (i === 4 ? resultP : 0);
           return (
             <g key={`top-${i}`}>
-              <Box x={xOf(i)} y={ROW_Y} op={boxOp} />
+              <Ring x={xOf(i)} y={ROW_Y} r={68} op={boxOp} />
               <text x={xOf(i)} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={96}
                 textAnchor="middle" dominantBaseline="central"
                 fontFamily="DejaVu Serif, serif">{v}</text>
@@ -65,7 +65,7 @@ export const Chapter03Scene: React.FC = () => {
           const boxOp = (i === 1 || i === 2) ? focusCountP : (i === 4 ? sumP : 0);
           return (
             <g key={`cnt-${i}`}>
-              <Box x={xOf(i)} y={COUNT_Y} w={80} h={84} op={boxOp} />
+              <Ring x={xOf(i)} y={COUNT_Y} r={46} op={boxOp} />
               <text x={xOf(i)} y={COUNT_Y} fill={MATH_PALETTE.sky200} fontSize={50}
                 textAnchor="middle" dominantBaseline="central"
                 fontFamily="DejaVu Serif, serif">{v}</text>
