@@ -32,7 +32,8 @@ export const Chapter03Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
   // 与 audio.json 逐句对齐
-  const pickP = prog(t, 0.5, 1.3);           // 框出 4、8
+  const rowBoxP = prog(t, 0.5, 1.3) * (1 - prog(t, 3.96, 4.5)); // 先框住上排（2 除外）
+  const pickP = prog(t, 3.96, 4.7);          // 「挑4和8」时再框 4、8
   const mulP = prog(t, 3.96, 4.7);           // 上方写 4×8
   const resultP = prog(t, 6.79, 7.5);        // 框出 32，上方补 =32
   const focusCountP = prog(t, 9.05, 9.9);    // 看向 4、8 下方的计数
@@ -48,8 +49,14 @@ export const Chapter03Scene: React.FC = () => {
     <AbsoluteFill>
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        {/* 对齐横线（承接 02 章） */}
+        {/* 对齐横线与行标 2ⁿ / n（承接 02 章，持续显示） */}
         <line x1={180} y1={540} x2={1740} y2={540} stroke="rgba(255,255,255,0.3)" strokeWidth={2} />
+        <text x={110} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={64}
+          textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">
+          2<tspan baselineShift="super" fontSize={40}>n</tspan>
+        </text>
+        <text x={110} y={COUNT_Y} fill={MATH_PALETTE.sky200} fontSize={54}
+          textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">n</text>
 
         {/* 上方单独写 4×8=32，数字颜色与方框一一对应 */}
         <g opacity={mulP} fontFamily="DejaVu Serif, serif" fontSize={60} textAnchor="middle" dominantBaseline="central">
@@ -69,6 +76,13 @@ export const Chapter03Scene: React.FC = () => {
               textAnchor="middle" dominantBaseline="central"
               fontFamily="DejaVu Serif, serif">×</text>
           </g>
+        )}
+
+        {/* 「从上面一行挑两个数字」：先整体框住上排 2..64（行标 2ⁿ 除外），到「挑4和8」时淡出 */}
+        {rowBoxP > 0 && (
+          <rect x={xOf(0) - 68} y={ROW_Y - 66} width={xOf(5) - xOf(0) + 136} height={132}
+            rx={10} fill="rgba(60,130,246,0.04)" stroke={BLUE} strokeWidth={2}
+            strokeDasharray="10 8" opacity={rowBoxP} />
         )}
 
         {/* 上排 2,4,8,16,32,64：只框选，数字保持普通字色、不移动 */}
