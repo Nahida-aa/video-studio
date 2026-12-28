@@ -245,7 +245,7 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
 /**
  * 连续基础画面：左栏 ×、右栏 +，一条弧线箭头从左引向右。
  * 三个阶段在同一画布叠加，不切舞台：
- *   0–9.15s「问号」：纸堆升起问号，弧线箭头从 × 稳稳射向 +；
+ *   0–9.15s「问号」：弧线上方浮出问号，弧线箭头从 × 稳稳射向 +；
  *   9.15–15.66s「对比」：进度条画到对应符号下面（+ 瞬间走完，× 慢慢挪）；
  *   15.66–19.14s「收束」：箭头保持在 + 上，等待下一步。
  */
@@ -302,18 +302,10 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
       <path d={`M ${wing1X} ${wing1Y} L ${tipX} ${tipY} L ${wing2X} ${wing2Y}`}
         fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
 
-      {/* 阶段 A：纸堆上方升起问号（不另画「乘法 → 加法？」文字） */}
-      <g opacity={qOut}>
-        <g opacity={prog(0.2, 0.8)}>
-          {[0, 1, 2].map((i) => (
-            <rect key={i} x={860 - i * 10} y={776 - i * 22} width={200 + i * 20} height={20} rx={3}
-              fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.22)" strokeWidth={1} />
-          ))}
-        </g>
-        <text x={960} y={780 - 450 * prog(0.3, 1.6)} fill={MATH_PALETTE.amber} fontSize={110}
-          textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-          opacity={prog(0.3, 1.1)}>?</text>
-      </g>
+      {/* 阶段 A：弧线上方原地淡入一个问号 */}
+      <text x={960} y={170} fill={MATH_PALETTE.amber} fontSize={110}
+        textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
+        opacity={prog(0.6, 1.4) * qOut}>?</text>
 
       {/* 阶段 B：进度条画在对应符号下面，配简短竖式行数对比 */}
       <g opacity={compOp}>
