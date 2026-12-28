@@ -35,9 +35,6 @@ export const Chapter02Scene: React.FC = () => {
   // 弧线 ×2 箭头：逐张卡滑入时画出（弧长同步，箭头贴合前端）
   const arcP = (i: number) => prog(t, 5.9 + (i - 1) * 1.05, 6.7 + (i - 1) * 1.05);
 
-  // 小尺子与计数 1..6：16.85s 起逐一下垂写下
-  const rulerP = (i: number) => prog(t, 16.85 + i * 0.55, 17.45 + i * 0.55);
-
   // 翻面演示：4→2, 8→3, 16→4, 32→5, 64→6
   const flipAt = [null, 22.09, 25.48, 29.02, 30.25, 31.48] as const;
   const flipP = (i: number) => (flipAt[i] === null ? 0 : prog(t, flipAt[i]!, flipAt[i]! + 0.55));
@@ -48,6 +45,9 @@ export const Chapter02Scene: React.FC = () => {
     const next = i < 5 && flipAt[i + 1] !== null ? prog(t, flipAt[i + 1]!, flipAt[i + 1]! + 0.35) : 0;
     return on * (1 - 0.65 * next);
   };
+
+  // 「写下是几个 2 相乘」时只写 1；其余计数 2..6 随各自分解讲解依次出现
+  const rulerP = (i: number) => (i === 0 ? prog(t, 16.85, 17.45) : flipP(i));
 
   const ruleP = prog(t, 15.1, 16.1);
   const twoRowsP = prog(t, 34.1, 35.2);
@@ -152,14 +152,9 @@ export const Chapter02Scene: React.FC = () => {
                   fontFamily="DejaVu Serif, serif" opacity={fp}
                 >{DECOMP[i]}</text>
               )}
-              {/* 下方垂下的小尺子 + 计数数字 */}
+              {/* 下排计数数字（不画竖线） */}
               {rulerP(i) > 0 && (
                 <g opacity={rulerP(i)}>
-                  <line
-                    x1={cx} y1={cy + 66}
-                    x2={cx} y2={cy + 66 + 100 * rulerP(i)}
-                    stroke={focus > 0.1 ? MATH_PALETTE.blue400 : "rgba(255,255,255,0.25)"} strokeWidth={2}
-                  />
                   <text
                     x={cx} y={cy + 208} fill={focus > 0.1 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200}
                     fontSize={focus > 0.1 ? 62 : 50} textAnchor="middle" dominantBaseline="central"
