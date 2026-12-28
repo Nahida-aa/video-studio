@@ -1,188 +1,232 @@
 import React from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { MATH_PALETTE, MathGrid } from "../../components/math/MathGrid";
+import { CurvedArrow, Frame } from "./Chapter03Scene";
 
 const F = 30;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const prog = (t: number, a: number, b: number) => interpolate(t, [a, b], [0, 1], clamp);
 
-/** 05 章：完整数表 → 查表做乘法的流程 → 纳皮尔二十年造表 → 乘法换成加法。 */
+/** 05 章：全程在同一张两行数轴表上演示查表做乘法（8×32=256 ↔ 3+5=8），再讲纳皮尔与「乘法换加法」。 */
 const TOP = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
-const BOT = TOP.map((_, i) => i + 1);
-const COL_W = 176;
-const X0 = 180;
+const BOT = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const ROW_X = TOP.map((_, i) => 240 + i * 156);
+const ROW_Y = 420;
+const COUNT_Y = 628;
+
+const BLUE = MATH_PALETTE.blue400;
+const GREEN = MATH_PALETTE.green;
+const YELLOW = MATH_PALETTE.amber; // Catppuccin Yellow
+const RED = "#f0523a";    // 呼应舞台 1 的 ×
+const GREEN_OP = "#8fd66f"; // 呼应舞台 1 的 +
 
 export const Chapter05Scene: React.FC = () => {
   const t = useCurrentFrame() / F;
 
-  // 完整表展开与横向慢扫
-  const tableIn = prog(t, 0.4, 2.0);
-  const pan = 80 * prog(t, 0.6, 5.2);
-  const pullback = prog(t, 2.88, 4.6);
-  const tableScale = 1 - 0.12 * pullback;
+  // 与 audio.json 逐句对齐（05 章起始帧 4368）
+  const tableIn = prog(t, 0.4, 2.0);          // 「现在想想这说明了什么」完整数表铺开
+  const countsP = (i: number) => prog(t, 7.39 + i * 0.18, 7.75 + i * 0.18); // 「下面写着它对应的计数数」逐个写出
 
-  // 流程演示（10.28–22.54s）：圈 8 与 32，划掉 ×；计数 3+5=8；向上指到 256
-  const demoIn = prog(t, 10.28, 11.0);
-  const pickP = prog(t, 10.6, 11.6);
-  const crossP = prog(t, 11.8, 12.6);
-  const addP = prog(t, 14.24, 15.6);
-  const sumP = prog(t, 16.2, 17.3);
-  const upP = prog(t, 18.2, 19.6);
-  const prodP = prog(t, 19.6, 20.8);
-  const demoOut = 1 - prog(t, 22.3, 23.0);
+  // 查表演示：8 × 32 = 256 ↔ 3 + 5 = 8（沿用 03/04 章的方框、独立等式与箭头语言）
+  const pickP = prog(t, 10.45, 11.1);         // 「那么乘任何两个数」框 8（蓝）、32（绿）
+  const mulP = prog(t, 11.5, 12.0);           // 上方写 8×32
+  const crossP = prog(t, 12.05, 12.7);        // 「都可以完全不做乘法」红色 × 与划掉斜线
+  const downArrowsP = prog(t, 14.4, 15.4);    // 「查出它们各自的计数数」蓝/绿向下箭头
+  const box3P = prog(t, 15.5, 16.0);          // 框计数 3
+  const box5P = prog(t, 16.0, 16.5);          // 框计数 5
+  const eq35P = prog(t, 16.65, 17.2);         // 「再相加」下方写 3+5
+  const eq8P = prog(t, 19.27, 19.7);          // 「那就是乘积」下方补 =8
+  const arrow8P = prog(t, 19.8, 20.6);        // 等式的 8 直线射向下排计数 8
+  const box8P = prog(t, 20.6, 20.95);         // 箭头落到后框出计数 8
+  const eq256P = prog(t, 20.6, 21.0);         // 上方补 =256
+  const arrow256P = prog(t, 21.15, 21.85);    // 等式的 256 射向上排 256
+  const box256P = prog(t, 21.85, 22.2);       // 落到后框出 256
 
-  // 纳皮尔与二十年（22.98–30.93s）
-  const napierIn = prog(t, 22.98, 23.8);
-  const napierOut = 1 - prog(t, 30.7, 31.4);
-  const yearsP = prog(t, 25.3, 29.2);
-  const bandP = prog(t, 29.64, 30.93);
+  // 纳皮尔与二十年：数轴保持显示，叠加 Note 与年份刻度
+  const napierIn = prog(t, 22.99, 23.7);
+  const napierOut = 1 - prog(t, 30.94, 31.3);
+  const yearsP = prog(t, 25.31, 29.0);
+  const bandP = prog(t, 29.65, 30.4);
 
-  // 收尾：擦掉大数相乘，换成两段相加（31.17–35.65s）
-  const payoffIn = prog(t, 31.17, 32.0);
-  const eraseP = prog(t, 32.2, 33.4);
-  const replaceP = prog(t, 33.2, 34.6);
+  // 收尾：两行数轴不变，等式换成「上排 · 相乘 / 下排 · 相加」
+  const payoffIn = prog(t, 31.18, 32.0);
+  const eqOut = 1 - prog(t, 31.05, 31.4);
+  const redCurvesOp = Math.max(crossP * (1 - downArrowsP), payoffIn);
+  const greenCurvesOp = Math.max(eq35P * eqOut, payoffIn);
+
+  const xOf = (i: number) => ROW_X[i];
+
+  // 下排「=8」直线射向计数 8 的方框左侧
+  const S0 = { x: 1125, y: 815 }, S1 = { x: xOf(7) - 38, y: COUNT_Y };
+  const stip = { x: S0.x + (S1.x - S0.x) * arrow8P, y: S0.y + (S1.y - S0.y) * arrow8P };
+  const sdx = S1.x - S0.x, sdy = S1.y - S0.y, sdl = Math.hypot(sdx, sdy) || 1;
+  const sux = sdx / sdl, suy = sdy / sdl, sh = 15, sspread = 0.5;
+  const sbx = stip.x - sux * sh, sby = stip.y - suy * sh;
 
   return (
     <AbsoluteFill>
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        {/* ===== 阶段一 + 流程底图：完整数表 ===== */}
-        <g opacity={tableIn * (1 - 0.8 * napierIn * napierOut) * (1 - 0.75 * bandP) * (1 - payoffIn)}
-          transform={`translate(960 500) scale(${tableScale}) translate(-960 -500)`}>
-          <g transform={`translate(${-pan} 0)`}>
-            <line x1={X0 - 80} y1={540} x2={X0 + TOP.length * COL_W} y2={540}
-              stroke={MATH_PALETTE.text} strokeWidth={2} />
-            {TOP.map((v, i) => {
-              const cx = X0 + i * COL_W;
-              const picked = (i === 2 || i === 4) ? pickP * demoOut : 0;
-              const product = i === 7 ? prodP * demoOut : 0;
+        {/* 持续显示：分隔横线与行标 2ⁿ / n */}
+        <g opacity={tableIn}>
+          <line x1={170} y1={540} x2={1760} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2} />
+          <text x={110} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={64}
+            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">
+            2<tspan baselineShift="super" fontSize={40}>n</tspan>
+          </text>
+          <text x={110} y={COUNT_Y} fill={MATH_PALETTE.sky200} fontSize={54}
+            textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">n</text>
+        </g>
+
+        {/* 上方单独写 8×32=256，数字颜色与方框一一对应 */}
+        <g opacity={mulP * eqOut} fontFamily="DejaVu Serif, serif" fontSize={56} textAnchor="middle" dominantBaseline="central">
+          <text x={740} y={180} fill={BLUE}>8</text>
+          <text x={840} y={180} fill={MATH_PALETTE.muted}>×</text>
+          <text x={940} y={180} fill={GREEN}>32</text>
+          <text x={1060} y={180} fill={MATH_PALETTE.muted} opacity={eq256P}>=</text>
+          <text x={1200} y={180} fill={YELLOW} opacity={eq256P}>256</text>
+        </g>
+
+        {/* 红色弧线连接 8 与 32，弧顶画 × 并被划掉（不做乘法），末句回归 */}
+        {redCurvesOp > 0 && (
+          <g opacity={redCurvesOp}>
+            <path d={`M ${xOf(2) + 40} 345 Q ${(xOf(2) + xOf(4)) / 2} 255 ${xOf(4) - 40} 345`}
+              fill="none" stroke={RED} strokeWidth={3} strokeLinecap="round" />
+            <text x={(xOf(2) + xOf(4)) / 2} y={280} fill={RED} fontSize={44}
+              textAnchor="middle" dominantBaseline="central"
+              fontFamily="DejaVu Serif, serif">×</text>
+            {crossP > 0 && eqOut > 0 && (
+              <line x1={(xOf(2) + xOf(4)) / 2 - 30} y1={250}
+                x2={(xOf(2) + xOf(4)) / 2 + 30 * crossP} y2={310 * crossP + 250 * (1 - crossP)}
+                stroke={MATH_PALETTE.coral} strokeWidth={4} strokeLinecap="round" />
+            )}
+          </g>
+        )}
+
+        {/* 等式的 256 射向上排 256，落到后再框出 */}
+        <CurvedArrow p0={{ x: 1200, y: 215 }} p1={{ x: 1320, y: 250 }}
+          p2={{ x: xOf(7), y: ROW_Y - 62 }} color={YELLOW} p={arrow256P}
+          opacity={arrow256P * (1 - box256P)} />
+
+        {/* 上排 2,4,8,…,1024：只框选，数字保持普通字色、不移动 */}
+        {TOP.map((v, i) => {
+          const box = i === 2 ? { c: BLUE, op: pickP }
+            : i === 4 ? { c: GREEN, op: pickP }
+            : i === 7 ? { c: YELLOW, op: box256P }
+            : null;
+          return (
+            <g key={`top-${i}`} opacity={tableIn}>
+              {box && <Frame x={xOf(i)} y={ROW_Y} color={box.c} w={i >= 6 ? 116 : 104} h={104} op={box.op} />}
+              <text x={xOf(i)} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={v >= 1000 ? 44 : 54}
+                textAnchor="middle" dominantBaseline="central"
+                fontFamily="DejaVu Serif, serif">{v}</text>
+            </g>
+          );
+        })}
+
+        {/* 8→3（蓝）、32→5（绿）向下箭头 */}
+        {downArrowsP > 0 && (
+          <g opacity={downArrowsP}>
+            {[{ x: xOf(2), c: BLUE }, { x: xOf(4), c: GREEN }].map(({ x, c }) => {
+              const y0 = ROW_Y + 60, y1 = COUNT_Y - 48;
+              const yTip = y0 + (y1 - y0) * downArrowsP;
               return (
-                <g key={v}>
-                  {(picked > 0 || product > 0) && (
-                    <circle cx={cx} cy={420} r={64} fill="rgba(60,130,246,0.12)"
-                      stroke={MATH_PALETTE.blue400} strokeWidth={3} opacity={Math.max(picked, product)} />
-                  )}
-                  <text x={cx} y={420} fill={product > 0.2 || picked > 0.2 ? MATH_PALETTE.blue400 : MATH_PALETTE.text}
-                    fontSize={v >= 1000 ? 58 : 68} textAnchor="middle" dominantBaseline="central"
-                    fontFamily="DejaVu Serif, serif">{v}</text>
-                  <line x1={cx} y1={486} x2={cx} y2={586} stroke="rgba(255,255,255,0.2)" strokeWidth={2} />
-                  <text x={cx} y={628} fill={(i === 2 || i === 4) ? (pickP * demoOut > 0.2 ? MATH_PALETTE.blue400 : MATH_PALETTE.sky200) : MATH_PALETTE.sky200}
-                    fontSize={46} textAnchor="middle" dominantBaseline="central"
-                    fontFamily="DejaVu Serif, serif" opacity={1 - 0.7 * addP * demoOut * ((i === 2 || i === 4) ? 1 : 0)}>
-                    {BOT[i]}
-                  </text>
+                <g key={`down-${x}`}>
+                  <line x1={x} y1={y0} x2={x} y2={yTip} stroke={c} strokeWidth={3} strokeLinecap="round" />
+                  <path d={`M ${x - 8} ${yTip - 14} L ${x} ${yTip} L ${x + 8} ${yTip - 14}`}
+                    fill="none" stroke={c} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
                 </g>
               );
             })}
           </g>
-        </g>
+        )}
 
-        {/* ===== 流程演示叠加 ===== */}
-        <g opacity={demoIn * demoOut} transform={`translate(960 500) scale(${tableScale}) translate(-960 -500)`}>
-          <g transform={`translate(${-pan} 0)`}>
-            {/* 8 与 32 之间的 × 浮在数字上方被划掉，避免遮住 16 */}
-            <text x={X0 + 3 * COL_W} y={310} fill={MATH_PALETTE.coral} fontSize={54}
-              textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-              opacity={pickP}>×</text>
-            <line x1={X0 + 3 * COL_W - 36} y1={270} x2={X0 + 3 * COL_W + 36} y2={350}
-              stroke={MATH_PALETTE.coral} strokeWidth={5} strokeLinecap="round"
-              strokeDasharray={120} strokeDashoffset={120 * (1 - crossP)} opacity={crossP} />
+        {/* 下排计数 1..10：sky-200，与上排同列对应 */}
+        {BOT.map((v, i) => {
+          const box = i === 2 ? { c: BLUE, op: box3P }
+            : i === 4 ? { c: GREEN, op: box5P }
+            : i === 7 ? { c: YELLOW, op: box8P }
+            : null;
+          return (
+            <g key={`cnt-${i}`} opacity={countsP(i)}>
+              {box && <Frame x={xOf(i)} y={COUNT_Y} color={box.c} w={64} h={72} op={box.op} />}
+              <text x={xOf(i)} y={COUNT_Y} fill={MATH_PALETTE.sky200} fontSize={40}
+                textAnchor="middle" dominantBaseline="central"
+                fontFamily="DejaVu Serif, serif">{v}</text>
+            </g>
+          );
+        })}
 
-            {/* 3 与 5 飞到一起，加号出现，和 = 8 */}
-            {addP > 0 && (
-              <g>
-                <text x={X0 + 2 * COL_W + (X0 + 4 * COL_W - (X0 + 2 * COL_W)) * 0.28 * addP}
-                  y={760} fill={MATH_PALETTE.blue400} fontSize={56}
-                  textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                  opacity={1 - sumP}>3</text>
-                <text x={X0 + 4 * COL_W - (X0 + 4 * COL_W - (X0 + 2 * COL_W)) * 0.28 * addP}
-                  y={760} fill={MATH_PALETTE.blue400} fontSize={56}
-                  textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                  opacity={1 - sumP}>5</text>
-                <text x={X0 + 3 * COL_W} y={760} fill={MATH_PALETTE.blue400} fontSize={52}
-                  textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                  opacity={addP * (1 - sumP)}>+</text>
-                <text x={X0 + 3 * COL_W + (X0 + 7 * COL_W - (X0 + 3 * COL_W)) * upP}
-                  y={760 - 132 * upP} fill={MATH_PALETTE.amber} fontSize={64}
-                  textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-                  opacity={sumP * (1 - prog(t, 19.0, 19.6))}>8</text>
-              </g>
-            )}
-
-            {/* 和沿竖线向上汇入 256 下方的计数 8，标注「乘积」 */}
-            {upP > 0 && (
-              <g opacity={upP}>
-                <line x1={X0 + 7 * COL_W} y1={628} x2={X0 + 7 * COL_W} y2={486}
-                  stroke={MATH_PALETTE.amber} strokeWidth={3} strokeDasharray="8 8"
-                  strokeDashoffset={142 * (1 - upP)} />
-                <text x={X0 + 7 * COL_W} y={300} fill={MATH_PALETTE.amber} fontSize={34}
-                  textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif" opacity={prodP}>乘积</text>
-              </g>
-            )}
+        {/* 绿色弧线连接 3 与 5，弧底画 +（呼应舞台 1） */}
+        {greenCurvesOp > 0 && (
+          <g opacity={greenCurvesOp}>
+            <path d={`M ${xOf(2) + 22} 690 Q ${(xOf(2) + xOf(4)) / 2} 790 ${xOf(4) - 22} 690`}
+              fill="none" stroke={GREEN_OP} strokeWidth={3} strokeLinecap="round" />
+            <text x={(xOf(2) + xOf(4)) / 2} y={760} fill={GREEN_OP} fontSize={44}
+              textAnchor="middle" dominantBaseline="central"
+              fontFamily="DejaVu Serif, serif">+</text>
           </g>
+        )}
+
+        {/* 下方等式：「再相加」写 3+5，「那就是乘积」补 =8 */}
+        <g opacity={eq35P * eqOut} fontFamily="DejaVu Serif, serif" fontSize={52} textAnchor="middle" dominantBaseline="central">
+          <text x={740} y={820} fill={BLUE}>3</text>
+          <text x={840} y={820} fill={MATH_PALETTE.muted}>+</text>
+          <text x={940} y={820} fill={GREEN}>5</text>
+          <text x={1040} y={820} fill={MATH_PALETTE.muted} opacity={eq8P}>=</text>
+          <text x={1125} y={820} fill={YELLOW} opacity={eq8P}>8</text>
         </g>
 
-        {/* ===== 纳皮尔与二十年造表 ===== */}
+        {/* 等式的 8 直线射向下排计数 8，落到后再框出 */}
+        {arrow8P > 0 && (
+          <g opacity={arrow8P * (1 - box8P)}>
+            <line x1={S0.x} y1={S0.y} x2={stip.x} y2={stip.y}
+              stroke={YELLOW} strokeWidth={3} strokeLinecap="round" />
+            <path d={`M ${sbx + suy * sh * sspread} ${sby - sux * sh * sspread} L ${stip.x} ${stip.y} L ${sbx - suy * sh * sspread} ${sby + sux * sh * sspread}`}
+              fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
+
+        {/* 纳皮尔与二十年：数轴保持显示，角落浮出手写表，下方推进 20 年刻度 */}
         <g opacity={napierIn * napierOut}>
-          <text x={220} y={200} fill={MATH_PALETTE.amber} fontSize={76}
+          <text x={200} y={180} fill={YELLOW} fontSize={68}
             fontFamily="DejaVu Serif, serif" fontStyle="italic">Napier</text>
-          <text x={220} y={264} fill={MATH_PALETTE.muted} fontSize={34}
+          <text x={200} y={236} fill={MATH_PALETTE.muted} fontSize={30}
             fontFamily="Noto Sans CJK SC, sans-serif">纳皮尔 · 1614</text>
-          {/* 手写字表缩略图 */}
-          <g transform="translate(1560 120)" opacity={1 - 0.4 * yearsP}>
-            <rect x={0} y={0} width={280} height={200} rx={6} fill="rgba(255,255,255,0.05)"
+          <g transform="translate(1640 110)" opacity={1 - 0.4 * yearsP}>
+            <rect x={0} y={0} width={220} height={150} rx={6} fill="rgba(255,255,255,0.05)"
               stroke="rgba(255,255,255,0.2)" strokeWidth={2} />
-            {Array.from({ length: 7 }).map((_, r) => (
-              <line key={r} x1={20} y1={28 + r * 25} x2={260} y2={28 + r * 25}
+            {Array.from({ length: 6 }).map((_, r) => (
+              <line key={r} x1={16} y1={24 + r * 22} x2={204} y2={24 + r * 22}
                 stroke="rgba(255,255,255,0.16)" strokeWidth={2} />
             ))}
           </g>
-          {/* 时间轴：约 20 年，纸张逐年叠上去 */}
-          <g opacity={prog(t, 25.0, 25.6)}>
-            <line x1={620} y1={740} x2={1760} y2={740} stroke="rgba(255,255,255,0.25)" strokeWidth={3} />
+          <g opacity={prog(t, 25.0, 25.5) * (1 - bandP)}>
+            <line x1={560} y1={310} x2={1760} y2={310} stroke="rgba(255,255,255,0.25)" strokeWidth={3} />
             {Array.from({ length: 20 }).map((_, i) => (
-              <g key={i} opacity={prog(t, 25.3 + i * 0.18, 25.55 + i * 0.18)}>
-                <line x1={620 + i * 60} y1={726} x2={620 + i * 60} y2={754}
-                  stroke={MATH_PALETTE.amber} strokeWidth={2} />
-                <rect x={1000 + i * 12} y={420 - i * 9} width={340} height={24} rx={2}
-                  fill="rgba(255,255,255,0.07)" stroke="rgba(255,255,255,0.22)" strokeWidth={1} />
-              </g>
+              <line key={i} x1={560 + i * 60} y1={296} x2={560 + i * 60} y2={324}
+                stroke={YELLOW} strokeWidth={2} opacity={prog(t, 25.31 + i * 0.18, 25.55 + i * 0.18)} />
             ))}
-            <text x={620 + 1140 * yearsP} y={800} fill={MATH_PALETTE.amber} fontSize={36}
+            <text x={560 + 1200 * yearsP} y={280} fill={YELLOW} fontSize={32}
               textAnchor="middle" fontFamily="DejaVu Serif, serif">≈ {Math.round(yearsP * 20)} 年</text>
           </g>
-          {/* 巨表收拢成一条横向刻度带 */}
           {bandP > 0 && (
             <g opacity={bandP}>
-              <rect x={240} y={520} width={1440} height={36} rx={18}
-                fill="rgba(249,226,175,0.18)" stroke={MATH_PALETTE.amber} strokeWidth={2} />
-              {Array.from({ length: 24 }).map((_, i) => (
-                <line key={i} x1={260 + i * 60} y1={520} x2={260 + i * 60} y2={556}
-                  stroke={MATH_PALETTE.amber} strokeWidth={2} />
-              ))}
-              <text x={960} y={640} fill={MATH_PALETTE.muted} fontSize={36} textAnchor="middle"
-                fontFamily="Noto Sans CJK SC, sans-serif">二十年的心血，凝成一张表</text>
+              <rect x={600} y={294} width={1120} height={32} rx={16}
+                fill="rgba(249,226,175,0.18)" stroke={YELLOW} strokeWidth={2} />
+              <text x={1160} y={356} fill={MATH_PALETTE.muted} fontSize={30} textAnchor="middle"
+                fontFamily="Noto Sans CJK SC, sans-serif">二十年的心血，凝成这张表</text>
             </g>
           )}
         </g>
 
-        {/* ===== 收尾：擦掉大数相乘，换成两段相加 ===== */}
-        <g opacity={payoffIn}>
-          <text x={420} y={340} fill={MATH_PALETTE.coral} fontSize={40} textAnchor="middle"
-            fontFamily="Noto Sans CJK SC, sans-serif" opacity={1 - replaceP}>大数相乘</text>
-          <text x={420} y={460} fill={MATH_PALETTE.coral} fontSize={54} textAnchor="middle"
-            fontFamily="DejaVu Serif, serif" opacity={1 - eraseP}>372 × 845</text>
-          <line x1={280} y1={470} x2={560} y2={450} stroke={MATH_PALETTE.coral} strokeWidth={5}
-            strokeDasharray={400} strokeDashoffset={400 * (1 - eraseP)} opacity={eraseP} />
-          <text x={1480} y={340} fill={MATH_PALETTE.sky200} fontSize={40} textAnchor="middle"
-            fontFamily="Noto Sans CJK SC, sans-serif" opacity={replaceP}>两段相加</text>
-          <text x={1480} y={440} fill={MATH_PALETTE.sky200} fontSize={56} textAnchor="middle"
-            fontFamily="DejaVu Serif, serif" opacity={replaceP}>3 + 5 = 8</text>
-          <text x={1480} y={530} fill={MATH_PALETTE.sky200} fontSize={48} textAnchor="middle"
-            fontFamily="Noto Sans CJK SC, sans-serif" opacity={replaceP}>查表 → 8 → 256</text>
-          <text x={960} y={740} fill={MATH_PALETTE.emerald} fontSize={42} textAnchor="middle"
-            fontFamily="Noto Sans CJK SC, sans-serif" opacity={replaceP}>费力的乘法，换成轻松的加法</text>
-        </g>
+        {/* 收尾：两行数轴不变，等式换成「上排 · 相乘 / 下排 · 相加」 */}
+        {payoffIn > 0 && (
+          <g opacity={payoffIn} fontFamily="Noto Sans CJK SC, sans-serif" fontSize={56}>
+            <text x={960} y={210} fill={BLUE} textAnchor="middle" dominantBaseline="central">上排 · 相乘</text>
+            <text x={960} y={820} fill={GREEN} textAnchor="middle" dominantBaseline="central">下排 · 相加</text>
+          </g>
+        )}
       </svg>
     </AbsoluteFill>
   );
