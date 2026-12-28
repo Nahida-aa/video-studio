@@ -245,9 +245,9 @@ const ManualStage: React.FC<{ t: number }> = ({ t }) => {
 /**
  * 连续基础画面：左栏 ×、右栏 +，一条弧线箭头从左引向右。
  * 三个阶段在同一画布叠加，不切舞台：
- *   0–9.15s「问号」：纸堆升起问号 + 中央「乘法 → 加法？」闪烁；
+ *   0–9.15s「问号」：纸堆升起问号，弧线箭头从 × 稳稳射向 +；
  *   9.15–15.66s「对比」：进度条画到对应符号下面（+ 瞬间走完，× 慢慢挪）；
- *   15.66–19.14s「卡住」：箭头走到一半停住，前端冒出问号。
+ *   15.66–19.14s「收束」：箭头保持在 + 上，等待下一步。
  */
 const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
   const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -255,17 +255,14 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
   const qOut = 1 - prog(8.6, 9.15);
   const cIn = prog(9.15, 9.7), cOut = 1 - prog(15.1, 15.66);
   const compOp = cIn * cOut;
-  const arcStageP = prog(15.66, 16.5);
 
-  // 基础弧线：起于 × 右缘、落于 + 左缘，控制点抬高形成舒展的弧
+  // 基础弧线：起于 × 右缘、落于 + 左缘，一次平滑射向 + 后保持
   const P0 = { x: 660, y: 430 }, P1 = { x: 960, y: 250 }, P2 = { x: 1260, y: 430 };
   const bez = (s: number) => ({
     x: (1 - s) ** 2 * P0.x + 2 * (1 - s) * s * P1.x + s ** 2 * P2.x,
     y: (1 - s) ** 2 * P0.y + 2 * (1 - s) * s * P1.y + s ** 2 * P2.y,
   });
-  // 问号阶段箭头来回闪烁；对比阶段停在半途；最后走到一半卡住
-  const flicker = 0.42 + 0.1 * Math.sin(t * 5.5);
-  const arcP = Math.min(0.52, flicker + arcStageP * (0.52 - flicker));
+  const arcP = prog(0.6, 2.4);
 
   const SAMPLES = 100;
   const pts = Array.from({ length: SAMPLES + 1 }, (_, i) => bez(i / SAMPLES));
@@ -292,8 +289,6 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
   // 对比进度条：+ 下瞬间走完，× 下慢慢挪
   const addP = prog(9.5, 10.6);
   const mulP = prog(9.8, 15.4);
-  // 卡住的问号在箭头前端弹出
-  const stuckQ = prog(16.4, 16.9);
 
   return (
     <g opacity={prog(0, 0.6) * (1 - prog(18.7, 19.14))}>
@@ -307,7 +302,7 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
       <path d={`M ${wing1X} ${wing1Y} L ${tipX} ${tipY} L ${wing2X} ${wing2Y}`}
         fill="none" stroke="#b7bcc6" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
 
-      {/* 阶段 A：纸堆上方升起问号，中央浮出「乘法 → 加法？」，箭头来回闪烁 */}
+      {/* 阶段 A：纸堆上方升起问号（不另画「乘法 → 加法？」文字） */}
       <g opacity={qOut}>
         <g opacity={prog(0.2, 0.8)}>
           {[0, 1, 2].map((i) => (
@@ -318,10 +313,6 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
         <text x={960} y={780 - 450 * prog(0.3, 1.6)} fill={MATH_PALETTE.amber} fontSize={110}
           textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
           opacity={prog(0.3, 1.1)}>?</text>
-        <text x={960} y={170} fill={MATH_PALETTE.text} fontSize={52} textAnchor="middle"
-          fontFamily="Noto Sans CJK SC, sans-serif" opacity={prog(1.0, 1.8)}>
-          乘法 <tspan fill={MATH_PALETTE.amber} opacity={0.55 + 0.45 * Math.sin(t * 6)}>→</tspan> 加法？
-        </text>
       </g>
 
       {/* 阶段 B：进度条画在对应符号下面，配简短竖式行数对比 */}
@@ -344,10 +335,6 @@ const BridgeStage: React.FC<{ t: number }> = ({ t }) => {
         ))}
       </g>
 
-      {/* 阶段 C：箭头走到一半卡住，前端冒出问号 */}
-      <text x={tipX + 10} y={tipY - 34} fill={MATH_PALETTE.amber} fontSize={72}
-        textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
-        opacity={stuckQ}>?</text>
     </g>
   );
 };
