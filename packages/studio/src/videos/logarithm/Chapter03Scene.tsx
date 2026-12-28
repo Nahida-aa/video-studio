@@ -31,7 +31,7 @@ export const Chapter03Scene: React.FC = () => {
   const focusCountP = prog(t, 9.53, 10.4);   // 框出下排 2、3
   const plusP = prog(t, 17.92, 18.7);        // 2 和 3 之间出现 +
   const sumP = prog(t, 19.3, 20.4);          // 框出下排 5
-  const verifyP = prog(t, 25.8, 26.6);       // 双路径弧线 + ✓
+  const verifyP = prog(t, 26.03, 26.8);      // 双路径弧线 + ✓
 
   const xOf = (i: number) => ROW_X[i];
   const x48 = (xOf(1) + xOf(2)) / 2;
