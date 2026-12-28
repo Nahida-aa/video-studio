@@ -60,9 +60,9 @@ export const Chapter03Scene: React.FC = () => {
           <text x={1100} y={180} fill={YELLOW} opacity={resultP}>32</text>
         </g>
 
-        {/* 红色弧线连接 4 与 8，弧顶画 ×（呼应舞台 1） */}
-        {mulP > 0 && (
-          <g opacity={mulP}>
+        {/* 红色弧线连接 4 与 8，弧顶画 ×（呼应舞台 1）；末句「对应」时才出现 */}
+        {verifyP > 0 && (
+          <g opacity={verifyP}>
             <path d={`M ${xOf(1) + 48} 345 Q ${(xOf(1) + xOf(2)) / 2} 245 ${xOf(2) - 48} 345`}
               fill="none" stroke={RED} strokeWidth={3} strokeLinecap="round" />
             <text x={(xOf(1) + xOf(2)) / 2} y={275} fill={RED} fontSize={44}
@@ -103,9 +103,9 @@ export const Chapter03Scene: React.FC = () => {
           );
         })}
 
-        {/* 绿色弧线连接 2 与 3，弧顶画 +（呼应舞台 1） */}
-        {plusP > 0 && (
-          <g opacity={plusP}>
+        {/* 绿色弧线连接 2 与 3，弧顶画 +（呼应舞台 1）；末句「对应」时才出现 */}
+        {verifyP > 0 && (
+          <g opacity={verifyP}>
             <path d={`M ${xOf(1) + 30} 690 Q ${(xOf(1) + xOf(2)) / 2} 790 ${xOf(2) - 30} 690`}
               fill="none" stroke={GREEN_OP} strokeWidth={3} strokeLinecap="round" />
             <text x={(xOf(1) + xOf(2)) / 2} y={760} fill={GREEN_OP} fontSize={44}
