@@ -161,11 +161,15 @@ export const Chapter02Scene: React.FC = () => {
         <line x1={180} y1={540} x2={1740} y2={540} stroke="rgba(255,255,255,0.3)" strokeWidth={2}
           strokeDasharray={1560} strokeDashoffset={1560 * (1 - ruleP)} opacity={ruleP} />
 
-        <g opacity={twoRowsP}>
-          <text x={960} y={790} fill={MATH_PALETTE.muted} fontSize={32} textAnchor="middle" fontFamily="Noto Sans CJK SC, sans-serif">
-            上面是<tspan fill={MATH_PALETTE.text}>真正的数字</tspan>，下面是<tspan fill={MATH_PALETTE.sky200}>小小的计数数</tspan>
-          </text>
-        </g>
+        {/* 最后一句：上排左侧标 2ⁿ，下排左侧标 n（对应「上面是真正的数字，下面是小小的计数数」） */}
+        <text x={110} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={64}
+          textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
+          opacity={prog(t, 35.0, 35.6)}>
+          2<tspan baselineShift="super" fontSize={40}>n</tspan>
+        </text>
+        <text x={110} y={ROW_Y + 208} fill={MATH_PALETTE.sky200} fontSize={54}
+          textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif"
+          opacity={prog(t, 37.2, 37.8)}>n</text>
       </svg>
     </AbsoluteFill>
   );
