@@ -17,6 +17,8 @@ const COUNT_Y = 628;
 const BLUE = MATH_PALETTE.blue400;
 const GREEN = MATH_PALETTE.green;
 const YELLOW = "#f9e2af"; // Catppuccin Yellow
+const RED = "#f0523a";    // 呼应舞台 1 的 ×
+const GREEN_OP = "#8fd66f"; // 呼应舞台 1 的 +
 
 const Frame: React.FC<{ x: number; y: number; color: string; w?: number; h?: number; op: number }> = ({
   x, y, color, w = 136, h = 132, op,
@@ -58,6 +60,17 @@ export const Chapter03Scene: React.FC = () => {
           <text x={1100} y={180} fill={YELLOW} opacity={resultP}>32</text>
         </g>
 
+        {/* 红色弧线连接 4 与 8，弧顶画 ×（呼应舞台 1） */}
+        {mulP > 0 && (
+          <g opacity={mulP}>
+            <path d={`M ${xOf(1) + 48} 345 Q ${(xOf(1) + xOf(2)) / 2} 245 ${xOf(2) - 48} 345`}
+              fill="none" stroke={RED} strokeWidth={3} strokeLinecap="round" />
+            <text x={(xOf(1) + xOf(2)) / 2} y={275} fill={RED} fontSize={44}
+              textAnchor="middle" dominantBaseline="central"
+              fontFamily="DejaVu Serif, serif">×</text>
+          </g>
+        )}
+
         {/* 上排 2,4,8,16,32,64：只框选，数字保持普通字色、不移动 */}
         {POWERS.map((v, i) => {
           const box = i === 1 ? { c: BLUE, op: pickP }
@@ -89,6 +102,17 @@ export const Chapter03Scene: React.FC = () => {
             </g>
           );
         })}
+
+        {/* 绿色弧线连接 2 与 3，弧顶画 +（呼应舞台 1） */}
+        {plusP > 0 && (
+          <g opacity={plusP}>
+            <path d={`M ${xOf(1) + 30} 690 Q ${(xOf(1) + xOf(2)) / 2} 790 ${xOf(2) - 30} 690`}
+              fill="none" stroke={GREEN_OP} strokeWidth={3} strokeLinecap="round" />
+            <text x={(xOf(1) + xOf(2)) / 2} y={760} fill={GREEN_OP} fontSize={44}
+              textAnchor="middle" dominantBaseline="central"
+              fontFamily="DejaVu Serif, serif">+</text>
+          </g>
+        )}
 
         {/* 下方单独写 2+3=5，数字颜色与方框一一对应 */}
         <g fontFamily="DejaVu Serif, serif" fontSize={52} textAnchor="middle" dominantBaseline="central">
