@@ -35,12 +35,12 @@ export const Chapter05Scene: React.FC = () => {
   const box3P = prog(t, 15.5, 16.0);          // 框计数 3
   const box5P = prog(t, 16.0, 16.5);          // 框计数 5
   const eq35P = prog(t, 16.65, 17.2);         // 「再相加」下方写 3+5
-  const eq8P = prog(t, 19.27, 19.7);          // 「那就是乘积」下方补 =8
-  const arrow8P = prog(t, 19.8, 20.6);        // 等式的 8 直线射向下排计数 8
-  const box8P = prog(t, 20.6, 20.95);         // 箭头落到后框出计数 8
-  const eq256P = prog(t, 20.6, 21.0);         // 上方补 =256
-  const arrow256P = prog(t, 21.15, 21.85);    // 等式的 256 射向上排 256
-  const box256P = prog(t, 21.85, 22.2);       // 落到后框出 256
+  const eq8P = prog(t, 17.43, 17.9);          // 补出和 =8
+  const box8P = prog(t, 17.9, 18.25);         // 下排数轴框出计数 8（查表起点）
+  const arrow8to256P = prog(t, 18.6, 19.6);   // 「再找到这个和对应的上面的数」下排 8 → 上排 256
+  const box256P = prog(t, 19.6, 19.95);       // 落到后框出上排 256
+  const eq256P = prog(t, 21.25, 21.6);        // 「那就是乘积」上方等式补 =256
+  const arrow256ToEqP = prog(t, 21.6, 22.35); // 上排 256 → 等式中的 256（填入答案）
 
   // 纳皮尔与二十年：数轴保持显示，叠加 Note 与年份刻度
   const napierIn = prog(t, 22.99, 23.7);
@@ -56,12 +56,9 @@ export const Chapter05Scene: React.FC = () => {
 
   const xOf = (i: number) => ROW_X[i];
 
-  // 下排「=8」直线射向计数 8 的方框左侧
-  const S0 = { x: 1125, y: 815 }, S1 = { x: xOf(7) - 38, y: COUNT_Y };
-  const stip = { x: S0.x + (S1.x - S0.x) * arrow8P, y: S0.y + (S1.y - S0.y) * arrow8P };
-  const sdx = S1.x - S0.x, sdy = S1.y - S0.y, sdl = Math.hypot(sdx, sdy) || 1;
-  const sux = sdx / sdl, suy = sdy / sdl, sh = 15, sspread = 0.5;
-  const sbx = stip.x - sux * sh, sby = stip.y - suy * sh;
+  // 下排计数 8 竖直向上指向上排 256（同列 i=7，穿过分隔线）
+  const UP0 = { x: xOf(7), y: COUNT_Y - 42 }, UP1 = { x: xOf(7), y: ROW_Y + 58 };
+  const upTip = { x: UP0.x, y: UP0.y + (UP1.y - UP0.y) * arrow8to256P };
 
   return (
     <AbsoluteFill>
@@ -106,10 +103,10 @@ export const Chapter05Scene: React.FC = () => {
           </g>
         )}
 
-        {/* 等式的 256 射向上排 256，落到后再框出 */}
-        <CurvedArrow p0={{ x: 1200, y: 215 }} p1={{ x: 1320, y: 250 }}
-          p2={{ x: xOf(7), y: ROW_Y - 62 }} color={YELLOW} p={arrow256P}
-          opacity={arrow256P * (1 - box256P)} />
+        {/* 查到上排 256 后，再指向上方等式中的 256（填入答案） */}
+        <CurvedArrow p0={{ x: xOf(7), y: ROW_Y - 58 }} p1={{ x: 1310, y: 270 }}
+          p2={{ x: 1200, y: 218 }} color={YELLOW} p={arrow256ToEqP}
+          opacity={arrow256ToEqP * (1 - napierIn)} />
 
         {/* 上排 2,4,8,…,1024：只框选，数字保持普通字色、不移动 */}
         {TOP.map((v, i) => {
@@ -180,12 +177,12 @@ export const Chapter05Scene: React.FC = () => {
           <text x={1125} y={820} fill={YELLOW} opacity={eq8P}>8</text>
         </g>
 
-        {/* 等式的 8 直线射向下排计数 8，落到后再框出 */}
-        {arrow8P > 0 && (
-          <g opacity={arrow8P * (1 - box8P)}>
-            <line x1={S0.x} y1={S0.y} x2={stip.x} y2={stip.y}
+        {/* 下排计数 8 竖直向上指向上排 256：从表里查出「和对应的上面的数」 */}
+        {arrow8to256P > 0 && (
+          <g opacity={arrow8to256P * (1 - prog(t, 21.45, 21.85))}>
+            <line x1={UP0.x} y1={UP0.y} x2={upTip.x} y2={upTip.y}
               stroke={YELLOW} strokeWidth={3} strokeLinecap="round" />
-            <path d={`M ${sbx + suy * sh * sspread} ${sby - sux * sh * sspread} L ${stip.x} ${stip.y} L ${sbx - suy * sh * sspread} ${sby + sux * sh * sspread}`}
+            <path d={`M ${upTip.x - 8} ${upTip.y + 14} L ${upTip.x} ${upTip.y} L ${upTip.x + 8} ${upTip.y + 14}`}
               fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
           </g>
         )}
