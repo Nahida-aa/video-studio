@@ -77,8 +77,9 @@ export const Chapter03Scene: React.FC = () => {
   const rowBoxP = prog(t, 0.5, 1.3) * (1 - prog(t, 3.96, 4.4)); // 「从上面一行挑两个数字」整框上排
   const pickP = prog(t, 3.96, 4.5);          // 「挑4和8」时只框 4、8
   const mulP = prog(t, 5.15, 5.75);          // 「把它们相乘」时上方才写 4×8
-  const arrow32P = prog(t, 7.45, 8.15);      // 「等于32」时从等式 32 射向数轴上的 32
-  const resultP = prog(t, 8.15, 8.55);       // 箭头落到后框出 32、等式补 =32
+  const eq32P = prog(t, 7.55, 7.95);         // 「等于32」时先补出 =32
+  const arrow32P = prog(t, 8.0, 8.65);       // =32 出现后，从等式的 32 射向数轴上的 32
+  const resultP = prog(t, 8.65, 9.0);        // 箭头落到后框出数轴上的 32
   const downArrowP = prog(t, 9.35, 10.45);   // 「现在看看4和8下面的计数」只画蓝/绿向下箭头
   const box2P = prog(t, 12.05, 12.7);        // 「4下面写的是2」框 2
   const box3P = prog(t, 14.60, 15.3);        // 「8下面写的是3」框 3
@@ -108,8 +109,8 @@ export const Chapter03Scene: React.FC = () => {
           <text x={780} y={180} fill={BLUE}>4</text>
           <text x={850} y={180} fill={MATH_PALETTE.muted}>×</text>
           <text x={920} y={180} fill={GREEN}>8</text>
-          <text x={1000} y={180} fill={MATH_PALETTE.muted} opacity={resultP}>=</text>
-          <text x={1100} y={180} fill={YELLOW} opacity={resultP}>32</text>
+          <text x={1000} y={180} fill={MATH_PALETTE.muted} opacity={eq32P}>=</text>
+          <text x={1100} y={180} fill={YELLOW} opacity={eq32P}>32</text>
         </g>
 
         {/* 等式的 32 射向数轴上的 32，落到后再给 32 加框 */}
