@@ -113,10 +113,10 @@ export const Chapter03Scene: React.FC = () => {
           <text x={1100} y={180} fill={YELLOW} opacity={eq32P}>32</text>
         </g>
 
-        {/* 等式的 32 射向数轴上的 32，落到后再给 32 加框 */}
+        {/* 等式的 32 射向数轴上的 32；保留到「现在看看4和8下面的计数」向下箭头开始时再淡出 */}
         <CurvedArrow p0={{ x: 1100, y: 215 }} p1={{ x: 1250, y: 260 }}
           p2={{ x: xOf(4), y: ROW_Y - 74 }} color={YELLOW} p={arrow32P}
-          opacity={arrow32P * (1 - resultP)} />
+          opacity={arrow32P * (1 - downArrowP)} />
 
         {/* 红色弧线连接 4 与 8，弧顶画 ×（呼应舞台 1）；末句「对应」时才出现 */}
         {verifyP > 0 && (
@@ -205,10 +205,22 @@ export const Chapter03Scene: React.FC = () => {
           <text x={1090} y={820} fill={YELLOW} opacity={eq5P}>5</text>
         </g>
 
-        {/* 等式的 5 射向下排计数 5，落到后再给下排的 5 加框 */}
-        <CurvedArrow p0={{ x: 1090, y: 785 }} p1={{ x: 1230, y: 770 }}
-          p2={{ x: xOf(4), y: COUNT_Y - 56 }} color={YELLOW} p={arrow5P}
-          opacity={arrow5P * (1 - box5P)} />
+        {/* 等式的 5 用直线射向下排计数 5（绕开数字），落到后再给下排的 5 加框；保留到末句呼应弧线出现时淡出 */}
+        {arrow5P > 0 && (() => {
+          const p0 = { x: 1090, y: 790 }, p1 = { x: xOf(4), y: COUNT_Y - 52 };
+          const tip = { x: p0.x + (p1.x - p0.x) * arrow5P, y: p0.y + (p1.y - p0.y) * arrow5P };
+          const dx = p1.x - p0.x, dy = p1.y - p0.y, dl = Math.hypot(dx, dy) || 1;
+          const ux = dx / dl, uy = dy / dl, h = 15, spread = 0.5;
+          const bx = tip.x - ux * h, by = tip.y - uy * h;
+          return (
+            <g opacity={arrow5P * (1 - verifyP)}>
+              <line x1={p0.x} y1={p0.y} x2={tip.x} y2={tip.y}
+                stroke={YELLOW} strokeWidth={3} strokeLinecap="round" />
+              <path d={`M ${bx + uy * h * spread} ${by - ux * h * spread} L ${tip.x} ${tip.y} L ${bx - uy * h * spread} ${by + ux * h * spread}`}
+                fill="none" stroke={YELLOW} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          );
+        })()}
       </svg>
     </AbsoluteFill>
   );
