@@ -51,7 +51,7 @@ export const Chapter05Scene: React.FC = () => {
           transform={`translate(960 500) scale(${tableScale}) translate(-960 -500)`}>
           <g transform={`translate(${-pan} 0)`}>
             <line x1={X0 - 80} y1={540} x2={X0 + TOP.length * COL_W} y2={540}
-              stroke="rgba(255,255,255,0.3)" strokeWidth={2} />
+              stroke={MATH_PALETTE.text} strokeWidth={2} />
             {TOP.map((v, i) => {
               const cx = X0 + i * COL_W;
               const picked = (i === 2 || i === 4) ? pickP * demoOut : 0;

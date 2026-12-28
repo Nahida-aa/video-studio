@@ -158,7 +158,7 @@ export const Chapter02Scene: React.FC = () => {
         })}
 
         {/* 对齐横线：把上排大数字与下排小计数分开 */}
-        <line x1={180} y1={540} x2={1740} y2={540} stroke="rgba(255,255,255,0.3)" strokeWidth={2}
+        <line x1={180} y1={540} x2={1740} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2}
           strokeDasharray={1560} strokeDashoffset={1560 * (1 - ruleP)} opacity={ruleP} />
 
         {/* 最后一句：上排左侧标 2ⁿ，下排左侧标 n（对应「上面是真正的数字，下面是小小的计数数」） */}

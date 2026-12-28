@@ -50,7 +50,7 @@ export const Chapter03Scene: React.FC = () => {
       <MathGrid showGrid={false} />
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
         {/* 对齐横线与行标 2ⁿ / n（承接 02 章，持续显示） */}
-        <line x1={180} y1={540} x2={1740} y2={540} stroke="rgba(255,255,255,0.3)" strokeWidth={2} />
+        <line x1={180} y1={540} x2={1740} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2} />
         <text x={110} y={ROW_Y} fill={MATH_PALETTE.text} fontSize={64}
           textAnchor="middle" dominantBaseline="central" fontFamily="DejaVu Serif, serif">
           2<tspan baselineShift="super" fontSize={40}>n</tspan>

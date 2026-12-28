@@ -60,7 +60,7 @@ export const Chapter04Scene: React.FC = () => {
       <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
         {/* ===== 阶段一：第二组试验，沿用 03 章的两行 ===== */}
         <g opacity={tableOut}>
-          <line x1={100} y1={540} x2={1820} y2={540} stroke="rgba(255,255,255,0.3)" strokeWidth={2} />
+          <line x1={100} y1={540} x2={1820} y2={540} stroke={MATH_PALETTE.text} strokeWidth={2} />
           {/* 03 章的 ✓ 抖动变淡、旁边冒出 ? */}
           <text x={960 - 8 * Math.sin(t * 18) * doubtP} y={530} fill={MATH_PALETTE.emerald}
             fontSize={78} textAnchor="middle" dominantBaseline="central"
